@@ -2,6 +2,9 @@ package com.crontel.split7zstudio
 
 import java.io.File
 
+/** Outcome of extracting or testing one archive. PENDING = not processed yet. */
+enum class Status { PENDING, OK, PARTIAL, FAIL, SKIP }
+
 /** One split 7z archive found on disk, and what we know about it. */
 data class Archive(
     val first: File,
@@ -12,7 +15,7 @@ data class Archive(
     var files: Int = 0,
     var locked: Boolean = false,
     var problem: String = "",
-    var result: String = "",      // "" / ok / partial / fail / skip
+    var result: Status = Status.PENDING,
     var message: String = "",
     var damaged: List<String> = emptyList(),
     var outDir: File? = null,
@@ -49,11 +52,17 @@ class SevenZip(private val binary: File) {
         current?.destroy()
     }
 
-    private fun run(args: List<String>, onPercent: (Int) -> Unit = {}): Pair<Int, String> {
+    /** Result of one 7-Zip invocation: exit code, captured output tail, and damaged-file names. */
+    private data class RunOut(val code: Int, val text: String, val broken: List<String>)
+
+    private fun run(args: List<String>, onPercent: (Int) -> Unit = {}): RunOut {
         val tail = StringBuilder()
         val broken = linkedSetOf<String>()
-        val p = ProcessBuilder(listOf(binary.absolutePath) + args)
-            .redirectErrorStream(true).start()
+        val p = try {
+            ProcessBuilder(listOf(binary.absolutePath) + args).redirectErrorStream(true).start()
+        } catch (e: Exception) {
+            return RunOut(255, "ERROR: the 7-Zip engine could not start (${e.message})", emptyList())
+        }
         current = p
         var best = 0
         p.inputStream.bufferedReader().forEachLine { line ->
@@ -66,11 +75,8 @@ class SevenZip(private val binary: File) {
             }
         }
         val code = p.waitFor()
-        lastBroken = broken.toList()
-        return code to tail.toString()
+        return RunOut(code, tail.toString(), broken.toList())
     }
-
-    private var lastBroken: List<String> = emptyList()
 
     fun reason(text: String): String {
         val low = text.lowercase()
@@ -164,24 +170,24 @@ class SevenZip(private val binary: File) {
         cancelled = false
         val todo = archives.filter { it.problem.isEmpty() && (rescue || it.missing.isEmpty()) }
         archives.filter { it !in todo }.forEach {
-            it.result = "skip"
+            it.result = Status.SKIP
             it.message = it.problem.ifEmpty { "Skipped: missing " + it.missing.joinToString(", ") }
         }
         todo.forEachIndexed { i, a ->
-            if (cancelled) { a.result = "skip"; a.message = "Cancelled"; return@forEachIndexed }
+            if (cancelled) { a.result = Status.SKIP; a.message = "Cancelled"; return@forEachIndexed }
             onArchive(a, i + 1, todo.size)
             if (a.locked && a.files == 0) probe(a, password)
             a.outDir = (outRoot ?: a.first.parentFile)!!.resolve(a.name)
             val cmd = mutableListOf(if (test) "t" else "x", a.first.absolutePath,
                 "-p$password", "-y", "-bsp1", "-bso1", "-bse1")
             if (!test) { cmd.add("-o${a.outDir!!.absolutePath}"); cmd.add("-aoa") }
-            val (code, outText) = withStandInsReturning(a) { run(cmd, onPercent) }
-            judge(a, code, outText, lastBroken, test, delete)
+            val out = withStandInsReturning(a) { run(cmd, onPercent) }
+            judge(a, out.code, out.text, out.broken, test, delete)
         }
     }
 
-    private inline fun withStandInsReturning(a: Archive, body: () -> Pair<Int, String>): Pair<Int, String> {
-        var r = 1 to ""
+    private inline fun withStandInsReturning(a: Archive, body: () -> RunOut): RunOut {
+        var r = RunOut(1, "", emptyList())
         withStandIns(a) { r = body() }
         return r
     }
@@ -189,16 +195,16 @@ class SevenZip(private val binary: File) {
     private fun judge(a: Archive, code: Int, tail: String, broken: List<String>,
                       test: Boolean, delete: Boolean) {
         when {
-            cancelled -> { a.result = "fail"; a.message = "Cancelled" }
+            cancelled -> { a.result = Status.FAIL; a.message = "Cancelled" }
             code == 0 -> {
-                a.result = "ok"; a.message = if (test) "tested" else ""
+                a.result = Status.OK; a.message = if (test) "tested" else ""
                 if (delete && !test) {
                     a.parts.forEach { it.delete() }
                     a.message = "deleted"
                 }
             }
             broken.isNotEmpty() && a.files > 0 && broken.size < a.files -> {
-                a.result = "partial"; a.damaged = broken.sorted()
+                a.result = Status.PARTIAL; a.damaged = broken.sorted()
                 a.message = "${a.saved} of ${a.files} files saved, ${broken.size} damaged"
                 if (!test) runCatching {
                     File(a.outDir, "DAMAGED FILES.txt").writeText(
@@ -207,7 +213,7 @@ class SevenZip(private val binary: File) {
                             a.damaged.joinToString("\n") + "\n")
                 }
             }
-            else -> { a.result = "fail"; a.message = reason(tail) }
+            else -> { a.result = Status.FAIL; a.message = reason(tail) }
         }
     }
 

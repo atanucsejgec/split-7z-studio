@@ -32,3 +32,7 @@ release.keystore
 keystore.properties
 android/keystore.properties
 *.jks
+
+# Python test cache
+.pytest_cache/
+__pycache__/

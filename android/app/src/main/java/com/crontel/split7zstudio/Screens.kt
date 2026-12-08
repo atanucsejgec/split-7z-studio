@@ -466,9 +466,9 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
         CStep.DONE -> {
             val r = result
             val rows = if (r != null && r.ok)
-                listOf(Triple("$name.7z", "ok",
+                listOf(Triple("$name.7z", Status.OK,
                     "${r.parts.size} part(s) · ${humanSize(r.size)}" + if (r.locked) " · encrypted" else ""))
-            else listOf(Triple("$name.7z", "fail", r?.message ?: "Failed"))
+            else listOf(Triple("$name.7z", Status.FAIL, r?.message ?: "Failed"))
             DonePage("Done", rows, result?.outFile?.parentFile?.absolutePath, onHome)
         }
     } }
@@ -494,7 +494,7 @@ private fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
 /* ----------------------------- shared done page ----------------------------- */
 
 @Composable
-private fun DonePage(title: String, rows: List<Triple<String, String, String>>, folder: String?, onHome: () -> Unit) {
+private fun DonePage(title: String, rows: List<Triple<String, Status, String>>, folder: String?, onHome: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -508,10 +508,12 @@ private fun DonePage(title: String, rows: List<Triple<String, String, String>>, 
         Spacer(Modifier.height(18.dp))
         LazyColumn(Modifier.weight(1f)) {
             items(rows) { (nm, res, msg) ->
-                val tint = when (res) { "ok" -> C.ok; "partial" -> C.warn; "skip" -> C.faint; else -> C.bad }
+                val tint = when (res) {
+                    Status.OK -> C.ok; Status.PARTIAL -> C.warn; Status.SKIP -> C.faint; else -> C.bad
+                }
                 val icon = when (res) {
-                    "ok" -> R.drawable.ic_check; "partial" -> R.drawable.ic_warning
-                    "skip" -> R.drawable.ic_close; else -> R.drawable.ic_error
+                    Status.OK -> R.drawable.ic_check; Status.PARTIAL -> R.drawable.ic_warning
+                    Status.SKIP -> R.drawable.ic_close; else -> R.drawable.ic_error
                 }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel)
                     .border(1.dp, C.line, RoundedCornerShape(12.dp)).padding(16.dp),
