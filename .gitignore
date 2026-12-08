@@ -18,3 +18,10 @@ Thumbs.db
 *_7z.0*
 *.sfv
 extracted/
+
+# Build outputs
+.buildvenv/
+7zz
+7za.exe
+Split7zStudio.py
+*.spec

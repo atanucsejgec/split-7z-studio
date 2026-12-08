@@ -128,7 +128,29 @@ QMessageBox {{ background: {C['bg']}; }}
 
 
 # ---------------------------------------------------------------- 7-Zip helpers
+def bundled_7z():
+    """A 7-Zip packaged with the app (so a built one-file app needs nothing installed).
+    Looks next to the executable and in PyInstaller's unpack dir."""
+    names = ("7z.exe", "7za.exe", "7zz.exe") if os.name == "nt" else ("7zz", "7za", "7z")
+    roots = []
+    if getattr(sys, "frozen", False):                 # built with PyInstaller
+        roots.append(Path(sys.executable).parent)
+        if hasattr(sys, "_MEIPASS"):
+            roots.append(Path(sys._MEIPASS))
+    roots.append(Path(__file__).resolve().parent)     # running as a plain script
+    for root in roots:
+        for sub in ("", "bin", "7zip"):
+            for name in names:
+                p = root / sub / name
+                if p.exists():
+                    return str(p)
+    return None
+
+
 def find_7z():
+    got = bundled_7z()
+    if got:
+        return got
     for name in ("7z", "7zz", "7za"):
         path = shutil.which(name)
         if path:
@@ -1652,6 +1674,9 @@ class Window(QMainWindow):
 
 
 def main():
+    if "--which-7z" in sys.argv:        # a self-check for the build/packaging
+        print(find_7z() or "7-Zip not found")
+        return
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setDesktopFileName("split7z-extractor")

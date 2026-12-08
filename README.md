@@ -30,6 +30,19 @@ encrypted, split archive**. One Python file, runs on **Linux and Windows**.
 
 ![Creating an encrypted, split archive](assets/create-options.png)
 
+## Download (one-click apps — nothing to install)
+
+Grab a ready-made app from the **[Releases](../../releases)** page. Python and 7-Zip are
+packed inside, so there is nothing else to install.
+
+- **Windows:** download `Split7zStudio-windows-x64.exe` and double-click it. The first time,
+  Windows SmartScreen may warn about an unknown app (it is unsigned) — click
+  **More info → Run anyway**.
+- **Linux:** download `Split7zStudio-linux-x64`, then run it, or:
+  `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64`
+
+Prefer to run from source, or build it yourself? Read on.
+
 ## Requirements
 
 - **Python 3.9 or newer**
