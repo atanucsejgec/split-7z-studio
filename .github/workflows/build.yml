@@ -58,6 +58,10 @@ jobs:
           pyinstaller --noconfirm --clean --onefile --name Split7zStudio \
             --add-binary "7zz:." Split7zStudio.py
           mv dist/Split7zStudio "dist/${{ matrix.asset }}"
+          VER="${GITHUB_REF_NAME}"
+          case "$VER" in v*) VER="${VER#v}";; *) VER="0.0.0";; esac
+          bash build-deb.sh "dist/${{ matrix.asset }}" "$VER"
+          mv split7z-studio_*_amd64.deb dist/
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
@@ -73,13 +77,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+          path: dist/*
 
       - name: Attach to the Release (on a version tag)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/${{ matrix.asset }}
+          files: dist/*
           body: |
             One-click apps. Nothing to install — Python and 7-Zip are inside.
 

@@ -1,0 +1,14 @@
+Package: split7z-studio
+Version: @VERSION@
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: Atanu Biswas <atanucsejgec@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: libc6
+Description: Extract and create split 7-Zip archives
+ Split 7z Studio is a simple desktop app to extract split 7-Zip archives
+ (name.7z.001, .002, ...), rescue files from archives with missing or
+ damaged parts, and create encrypted, split archives. 7-Zip is bundled
+ inside, so nothing else needs to be installed.
+Homepage: https://github.com/atanucsejgec/split-7z-studio

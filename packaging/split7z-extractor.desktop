@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Split 7z Studio
+Comment=Extract and create split 7-Zip archives (.7z.001, .7z.002, ...)
+Exec=split7z-studio %f
+Icon=split7z-studio
+Terminal=false
+Categories=Utility;Archiving;
+StartupWMClass=split7z-extractor

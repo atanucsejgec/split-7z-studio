@@ -38,7 +38,11 @@ packed inside, so there is nothing else to install.
 - **Windows:** download `Split7zStudio-windows-x64.exe` and double-click it. The first time,
   Windows SmartScreen may warn about an unknown app (it is unsigned) — click
   **More info → Run anyway**.
-- **Linux:** download `Split7zStudio-linux-x64`, then run it, or:
+- **Ubuntu / Debian (one-click install):** download `split7z-studio_*_amd64.deb`,
+  double-click it to install (or `sudo apt install ./split7z-studio_*_amd64.deb`). It then
+  appears in your app menu, with an icon, like any installed app. Remove it anytime with
+  `sudo apt remove split7z-studio`.
+- **Any Linux (portable, no install):** download `Split7zStudio-linux-x64`, then run it, or
   `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64`
 
 Prefer to run from source, or build it yourself? Read on.

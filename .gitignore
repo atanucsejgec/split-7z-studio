@@ -25,3 +25,5 @@ extracted/
 7za.exe
 Split7zStudio.py
 *.spec
+deb/
+*.deb
