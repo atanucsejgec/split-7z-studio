@@ -1,5 +1,6 @@
 package com.crontel.split7zstudio
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -202,6 +203,16 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
     val scope = rememberCoroutineScope()
     val steps = listOf("Choose", "Check", "Work", "Done")
 
+    BackHandler {
+        when {
+            picker != null -> picker = null
+            step == XStep.CHECK -> step = XStep.CHOOSE
+            step == XStep.WORK -> { zip.cancel(); step = XStep.CHECK }
+            step == XStep.DONE -> onHome()
+            else -> onHome()
+        }
+    }
+
     if (picker != null) {
         FileBrowser(
             if (picker == PickMode.FIRST_PART) "Pick a .001 part" else "Pick a folder",
@@ -333,6 +344,16 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
     var result by remember { mutableStateOf<PackResult?>(null) }
     val scope = rememberCoroutineScope()
     val steps = listOf("Choose", "Options", "Work", "Done")
+
+    BackHandler {
+        when {
+            pickMany -> pickMany = false
+            step == CStep.OPTIONS -> step = CStep.CHOOSE
+            step == CStep.WORK -> { zip.cancel(); step = CStep.OPTIONS }
+            step == CStep.DONE -> onHome()
+            else -> onHome()
+        }
+    }
 
     if (pickMany) {
         FileBrowser("Pick files & folders", PickMode.MANY,
