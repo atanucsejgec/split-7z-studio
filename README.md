@@ -1,0 +1,81 @@
+# Split 7z Studio
+
+A small, friendly desktop app for **extracting and creating split 7-Zip archives**
+(`name.7z.001`, `name.7z.002`, …) — the kind you get when a large download, such as a
+video course, is cut into pieces.
+
+It walks you through four clear steps, shows what is inside before you start, can **rescue
+files from archives with missing or damaged parts**, and can **pack a folder into an
+encrypted, split archive**. One Python file, runs on **Linux and Windows**.
+
+![Checking a split archive before extracting](assets/extract-check.png)
+
+## What it does
+
+**Extract**
+- Finds every split archive in a folder (and its subfolders), in `name.7z.001` or
+  `name_7z.001` style.
+- Shows each archive with its size, part count and status **before** extracting.
+- Detects a missing part or a wrong password and explains it in plain words.
+- **Rescue mode:** when a part is missing or damaged, it still saves every file that is
+  not inside the broken part, and lists the damaged ones in `DAMAGED FILES.txt`.
+- Optional: delete the parts after a successful extraction to save space.
+
+**Create**
+- Packs a folder, or any set of files, into a single `.7z` archive.
+- Optional password, with the file names hidden too (AES-256).
+- Split into parts of any size (100 MB, 1 GB, 4 GB for FAT32/DVD, or a custom size), or
+  keep it as one file.
+- Store mode for already-compressed files (videos, photos) packs fast with no size loss.
+
+![Creating an encrypted, split archive](assets/create-options.png)
+
+## Requirements
+
+- **Python 3.9 or newer**
+- **PySide6** — `pip install PySide6-Essentials`
+- **7-Zip**
+  - Linux: `sudo apt install 7zip` (or `p7zip-full`)
+  - Windows: install from <https://www.7-zip.org> (found automatically)
+
+## Run it
+
+### Linux
+
+```bash
+sudo apt install 7zip python3-venv        # once
+./run.sh                                   # creates a venv, installs PySide6, launches
+```
+
+Or by hand:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install PySide6-Essentials
+.venv/bin/python Split7zStudio.pyw
+```
+
+### Windows
+
+1. Install **Python** from <https://python.org> (tick *Add python.exe to PATH*).
+2. Install **7-Zip** from <https://www.7-zip.org>.
+3. In a terminal: `pip install PySide6-Essentials`
+4. Double-click **`Split7zStudio.pyw`** (no console window appears).
+
+## How the rescue works
+
+A split 7-Zip archive keeps its list of files in the **last** part. As long as that part is
+present, Split 7z Studio can open the archive even when a middle part is missing: while
+7-Zip runs, it puts a temporary empty stand-in where the missing part should be (it uses no
+disk space and is removed afterwards). Every file that lies outside the missing part comes
+out whole; files that lie inside it come out broken and are listed for you. If the **last**
+part is the one missing, nothing can be extracted, and the app says so.
+
+## A note on passwords
+
+7-Zip encrypts with AES-256. If you forget the password there is **no way to recover it** —
+not by this app or any other. Keep created passwords somewhere safe.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
