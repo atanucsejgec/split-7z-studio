@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Split7zStudio" parent="android:Theme.Material.NoActionBar" />
+
+    <!-- Cold-start splash (AndroidX core-splashscreen) -->
+    <style name="Theme.Split7zStudio.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.Split7zStudio</item>
+    </style>
 </resources>

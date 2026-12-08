@@ -1,5 +1,13 @@
 package com.crontel.split7zstudio
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,20 +38,37 @@ import java.io.File
 
 private val PAGE = 22.dp
 
+/** Fade + rise a block in, after an optional delay — for staggered entrances. */
+@Composable
+private fun Rise(shown: Boolean, delay: Int = 0, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(420, delay)) + slideInVertically(tween(440, delay)) { it / 3 }
+    ) { content() }
+}
+
 /* ----------------------------- Home ----------------------------- */
 
 @Composable
 fun Home(onExtract: () -> Unit, onCreate: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
     Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
         Spacer(Modifier.height(6.dp))
-        Brand("Split, pack and rescue 7-Zip archives")
+        Rise(shown) { Brand("Split, pack and rescue 7-Zip archives") }
         Spacer(Modifier.height(32.dp))
-        BigChoice(R.drawable.ic_extract, "Extract", "Open split archives — even with a missing part", onExtract)
+        Rise(shown, 90) {
+            BigChoice(R.drawable.ic_extract, "Extract", "Open split archives — even with a missing part", onExtract)
+        }
         Spacer(Modifier.height(16.dp))
-        BigChoice(R.drawable.ic_create, "Create", "Pack files into an encrypted, split archive", onCreate)
+        Rise(shown, 170) {
+            BigChoice(R.drawable.ic_create, "Create", "Pack files into an encrypted, split archive", onCreate)
+        }
         Spacer(Modifier.weight(1f))
-        Text("Powered by 7-Zip 23.01 · AES-256", color = C.faint, fontSize = 11.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
+        Rise(shown, 260) {
+            Text("Powered by 7-Zip 23.01 · AES-256", color = C.faint, fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -137,8 +162,9 @@ private fun Progress(title: String, pct: Int, sub: String, onCancel: () -> Unit)
         Spacer(Modifier.height(8.dp))
         Text(sub, color = C.dim, fontSize = 13.sp, maxLines = 2)
         Spacer(Modifier.height(20.dp))
+        val p by animateFloatAsState(pct / 100f, tween(350), label = "progress")
         LinearProgressIndicator(
-            progress = { pct / 100f }, color = C.accentFrom, trackColor = C.line,
+            progress = { p }, color = C.accentFrom, trackColor = C.line,
             modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)))
         Spacer(Modifier.height(10.dp))
         Text("$pct%", color = C.dim, fontSize = 13.sp)
@@ -203,7 +229,9 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
         return
     }
 
-    when (step) {
+    AnimatedContent(step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(170)) },
+        label = "xstep") { s ->
+    when (s) {
         XStep.CHOOSE -> Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
             TopBar(0, steps, onHome)
             Spacer(Modifier.height(24.dp))
@@ -258,7 +286,7 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
         XStep.DONE -> DonePage(
             "Done", archives.map { Triple(it.name, it.result, it.message) },
             outDir?.absolutePath, onHome)
-    }
+    } }
 }
 
 @Composable
@@ -315,7 +343,9 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
         return
     }
 
-    when (step) {
+    AnimatedContent(step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(170)) },
+        label = "cstep") { s ->
+    when (s) {
         CStep.CHOOSE -> Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
             TopBar(0, steps, onHome)
             Spacer(Modifier.height(24.dp))
@@ -376,7 +406,7 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
             else listOf(Triple("$name.7z", "fail", r?.message ?: "Failed"))
             DonePage("Done", rows, result?.outFile?.parentFile?.absolutePath, onHome)
         }
-    }
+    } }
 }
 
 @Composable
