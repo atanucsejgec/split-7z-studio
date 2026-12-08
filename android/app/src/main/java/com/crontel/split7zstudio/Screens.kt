@@ -1,25 +1,26 @@
 package com.crontel.split7zstudio
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -27,16 +28,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private val PAGE = 22.dp
+
 /* ----------------------------- Home ----------------------------- */
 
 @Composable
 fun Home(onExtract: () -> Unit, onCreate: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(C.bg).padding(20.dp)) {
+    Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
+        Spacer(Modifier.height(6.dp))
         Brand("Split, pack and rescue 7-Zip archives")
-        Spacer(Modifier.height(28.dp))
-        BigChoice(Icons.Default.Unarchive, "Extract", "Open split archives — even with a missing part", onExtract)
+        Spacer(Modifier.height(32.dp))
+        BigChoice(R.drawable.ic_extract, "Extract", "Open split archives — even with a missing part", onExtract)
         Spacer(Modifier.height(16.dp))
-        BigChoice(Icons.Default.Inventory2, "Create", "Pack files into an encrypted, split archive", onCreate)
+        BigChoice(R.drawable.ic_create, "Create", "Pack files into an encrypted, split archive", onCreate)
         Spacer(Modifier.weight(1f))
         Text("Powered by 7-Zip 23.01 · AES-256", color = C.faint, fontSize = 11.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -44,22 +48,25 @@ fun Home(onExtract: () -> Unit, onCreate: () -> Unit) {
 }
 
 @Composable
-private fun BigChoice(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: () -> Unit) {
+private fun BigChoice(icon: Int, title: String, sub: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.panel)
+            .border(1.dp, C.line, RoundedCornerShape(18.dp))
             .clickableNoRipple(onClick).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)).background(AccentBrush),
+        Box(Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(AccentBrush),
             contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(28.dp))
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(sub, color = C.dim, fontSize = 13.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(sub, color = C.dim, fontSize = 13.sp, lineHeight = 18.sp)
         }
-        Icon(Icons.Default.ChevronRight, null, tint = C.faint, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(10.dp))
+        Icon(painterResource(R.drawable.ic_chevron), null, tint = C.faint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -69,18 +76,18 @@ private fun BigChoice(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 fun PermissionGate(onRequest: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.bg).padding(28.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(AccentBrush),
+        Box(Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(AccentBrush),
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Folder, null, tint = Color.White, modifier = Modifier.size(34.dp))
+            Icon(painterResource(R.drawable.ic_folder), null, tint = Color.White, modifier = Modifier.size(38.dp))
         }
-        Spacer(Modifier.height(20.dp))
-        Text("Allow access to your files", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(22.dp))
+        Text("Allow access to your files", color = C.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
         Text("Split 7z Studio works directly on your archives in Downloads and other folders, " +
             "so it needs permission to read and write your files. Nothing leaves your phone.",
-            color = C.dim, fontSize = 14.sp,
-            modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
+            color = C.dim, fontSize = 14.sp, lineHeight = 20.sp,
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
         GradientButton("Grant access", onClick = onRequest)
     }
 }
@@ -95,9 +102,10 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
         label = { Text(label) },
         visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            Icon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, null,
-                tint = C.dim, modifier = Modifier.clickableNoRipple { show = !show })
+            Icon(painterResource(if (show) R.drawable.ic_eye_off else R.drawable.ic_eye), null,
+                tint = C.dim, modifier = Modifier.size(22.dp).clickableNoRipple { show = !show })
         },
+        shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = C.text, unfocusedTextColor = C.text,
             focusedBorderColor = C.accentFrom, unfocusedBorderColor = C.line,
@@ -108,31 +116,33 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
 
 @Composable
 private fun Toggle(label: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickableNoRipple { onChange(!checked) }.padding(vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().clickableNoRipple { onChange(!checked) }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
             Text(sub, color = C.faint, fontSize = 11.sp)
         }
         Switch(checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = C.accentFrom, checkedThumbColor = Color.White))
+            colors = SwitchDefaults.colors(checkedTrackColor = C.accentFrom, checkedThumbColor = Color.White,
+                uncheckedTrackColor = C.panel2, uncheckedBorderColor = C.line))
     }
 }
 
 @Composable
 private fun Progress(title: String, pct: Int, sub: String, onCancel: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(C.bg).padding(24.dp),
+    Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE),
         verticalArrangement = Arrangement.Center) {
-        Text(title, color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
+        Text(title, color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
         Text(sub, color = C.dim, fontSize = 13.sp, maxLines = 2)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(20.dp))
         LinearProgressIndicator(
             progress = { pct / 100f }, color = C.accentFrom, trackColor = C.line,
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
-        Spacer(Modifier.height(8.dp))
+            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)))
+        Spacer(Modifier.height(10.dp))
         Text("$pct%", color = C.dim, fontSize = 13.sp)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(26.dp))
         GhostButton("Cancel", onClick = onCancel)
     }
 }
@@ -140,7 +150,7 @@ private fun Progress(title: String, pct: Int, sub: String, onCancel: () -> Unit)
 @Composable
 private fun TopBar(step: Int, steps: List<String>, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.ArrowBack, null, tint = C.dim,
+        Icon(painterResource(R.drawable.ic_back), null, tint = C.dim,
             modifier = Modifier.size(24.dp).clickableNoRipple(onBack))
         Spacer(Modifier.width(14.dp))
         StepRail(steps, step)
@@ -194,35 +204,35 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
     }
 
     when (step) {
-        XStep.CHOOSE -> Column(Modifier.fillMaxSize().background(C.bg).padding(20.dp)) {
+        XStep.CHOOSE -> Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
             TopBar(0, steps, onHome)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Text("What do you want to open?", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
-            BigChoice(Icons.Default.Folder, "A folder", "Scan it for every split archive inside")
+            BigChoice(R.drawable.ic_folder, "A folder", "Scan it for every split archive inside")
             { picker = PickMode.FOLDER }
-            Spacer(Modifier.height(12.dp))
-            BigChoice(Icons.Default.Topic, "A single archive", "Pick the .001 part directly")
+            Spacer(Modifier.height(14.dp))
+            BigChoice(R.drawable.ic_archive, "A single archive", "Pick the .001 part directly")
             { picker = PickMode.FIRST_PART }
         }
 
         XStep.CHECK -> {
             val locked = archives.any { it.locked }
-            Column(Modifier.fillMaxSize().background(C.bg).padding(20.dp)) {
+            Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
                 TopBar(1, steps) { step = XStep.CHOOSE }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
                 Text("Found ${archives.size} archive${if (archives.size == 1) "" else "s"}",
                     color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 LazyColumn(Modifier.weight(1f)) {
                     items(archives) { a -> ArchiveRow(a) }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 if (locked) { PasswordField(password, { password = it }); Spacer(Modifier.height(10.dp)) }
                 val anyBroken = archives.any { it.missing.isNotEmpty() || it.problem.isNotEmpty() }
                 if (anyBroken) Toggle("Rescue mode", "Save what survives a missing or damaged part", rescue) { rescue = it }
                 Toggle("Delete parts after", "Remove the .001, .002 … once extracted", delete) { delete = it }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     GhostButton("Output…") { picker = PickMode.FOLDER }
                     Spacer(Modifier.width(10.dp))
@@ -254,22 +264,24 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
 @Composable
 private fun ArchiveRow(a: Archive) {
     val (tint, icon, note) = when {
-        a.problem.isNotEmpty() -> Triple(C.bad, Icons.Default.Error, a.problem)
-        a.missing.isNotEmpty() -> Triple(C.warn, Icons.Default.Warning, "Missing ${a.missing.size} part(s) — rescue can still help")
-        a.locked -> Triple(C.accentFrom, Icons.Default.Lock, "${a.parts.size} parts · ${humanSize(a.size)} · locked")
-        else -> Triple(C.ok, Icons.Default.CheckCircle, "${a.parts.size} parts · ${humanSize(a.size)}" +
+        a.problem.isNotEmpty() -> Triple(C.bad, R.drawable.ic_error, a.problem)
+        a.missing.isNotEmpty() -> Triple(C.warn, R.drawable.ic_warning, "Missing ${a.missing.size} part(s) — rescue can still help")
+        a.locked -> Triple(C.accentFrom, R.drawable.ic_lock, "${a.parts.size} parts · ${humanSize(a.size)} · locked")
+        else -> Triple(C.ok, R.drawable.ic_check, "${a.parts.size} parts · ${humanSize(a.size)}" +
             if (a.files > 0) " · ${a.files} files" else "")
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.panel)
-        .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel)
+        .border(1.dp, C.line, RoundedCornerShape(12.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(a.name, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
             Text(note, color = C.faint, fontSize = 11.sp)
         }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(10.dp))
 }
 
 /* ----------------------------- Create flow ----------------------------- */
@@ -304,42 +316,43 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
     }
 
     when (step) {
-        CStep.CHOOSE -> Column(Modifier.fillMaxSize().background(C.bg).padding(20.dp)) {
+        CStep.CHOOSE -> Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
             TopBar(0, steps, onHome)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Text("What do you want to pack?", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
-            BigChoice(Icons.Default.AddToPhotos, "Pick files & folders", "Choose what goes into the archive")
+            BigChoice(R.drawable.ic_folder, "Pick files & folders", "Choose what goes into the archive")
             { pickMany = true }
         }
 
-        CStep.OPTIONS -> Column(Modifier.fillMaxSize().background(C.bg).padding(20.dp)
+        CStep.OPTIONS -> Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)
             .verticalScroll(rememberScrollState())) {
             TopBar(1, steps) { step = CStep.CHOOSE }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Text("${sources.size} item(s) selected", color = C.dim, fontSize = 13.sp)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             OutlinedTextField(name, { name = it.replace(Regex("[\\\\/]"), "") }, singleLine = true,
                 label = { Text("Archive name") }, modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = C.text, unfocusedTextColor = C.text,
                     focusedBorderColor = C.accentFrom, unfocusedBorderColor = C.line,
                     focusedLabelColor = C.accentFrom, unfocusedLabelColor = C.dim, cursorColor = C.accentFrom))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             PasswordField(password, { password = it }, "Password (optional)")
             if (password.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Toggle("Hide file names", "Encrypt the list of names too (AES-256)", hideNames) { hideNames = it }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
             Text("Compression", color = C.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             ChipRow(LEVELS.map { it.first }, LEVELS.indexOfFirst { it.second == level }) { level = LEVELS[it].second }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
             Text("Split into", color = C.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             ChipRow(SPLITS.map { it.first }, SPLITS.indexOfFirst { it.second == split }) { split = SPLITS[it].second }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(26.dp))
             GradientButton("Create archive", enabled = sources.isNotEmpty() && name.isNotBlank(),
                 modifier = Modifier.align(Alignment.End)) {
                 pct = 0; step = CStep.WORK
@@ -373,7 +386,8 @@ private fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
             val on = i == selected
             Box(Modifier.clip(RoundedCornerShape(20.dp))
                 .background(if (on) AccentBrush else androidx.compose.ui.graphics.SolidColor(C.panel))
-                .clickableNoRipple { onSelect(i) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                .then(if (on) Modifier else Modifier.border(1.dp, C.line, RoundedCornerShape(20.dp)))
+                .clickableNoRipple { onSelect(i) }.padding(horizontal = 15.dp, vertical = 9.dp)) {
                 Text(s, color = if (on) Color.White else C.dim, fontSize = 13.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
             }
@@ -386,40 +400,41 @@ private fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit
 
 @Composable
 private fun DonePage(title: String, rows: List<Triple<String, String, String>>, folder: String?, onHome: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(C.bg).padding(20.dp)) {
-        Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(AccentBrush),
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(AccentBrush),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
-            Spacer(Modifier.width(12.dp))
-            Text(title, color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(13.dp))
+            Text(title, color = C.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         LazyColumn(Modifier.weight(1f)) {
             items(rows) { (nm, res, msg) ->
                 val tint = when (res) { "ok" -> C.ok; "partial" -> C.warn; "skip" -> C.faint; else -> C.bad }
                 val icon = when (res) {
-                    "ok" -> Icons.Default.CheckCircle; "partial" -> Icons.Default.Warning
-                    "skip" -> Icons.Default.RemoveCircleOutline; else -> Icons.Default.Error
+                    "ok" -> R.drawable.ic_check; "partial" -> R.drawable.ic_warning
+                    "skip" -> R.drawable.ic_close; else -> R.drawable.ic_error
                 }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.panel).padding(14.dp),
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel)
+                    .border(1.dp, C.line, RoundedCornerShape(12.dp)).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
+                    Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text(nm, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        if (msg.isNotEmpty()) Text(msg, color = C.faint, fontSize = 11.sp)
+                        if (msg.isNotEmpty()) { Spacer(Modifier.height(2.dp)); Text(msg, color = C.faint, fontSize = 11.sp) }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
             }
         }
         if (folder != null) {
             Text("Saved in: ${folder.removePrefix(Storage.root.absolutePath).ifEmpty { "/" }}",
                 color = C.faint, fontSize = 11.sp)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
         }
         GradientButton("Done", modifier = Modifier.align(Alignment.End), onClick = onHome)
     }

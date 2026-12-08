@@ -56,7 +56,7 @@ jobs:
         run: |
           cp Split7zStudio.pyw Split7zStudio.py
           pyinstaller --noconfirm --clean --onefile --name Split7zStudio \
-            --add-binary "7zz:." Split7zStudio.py
+            --add-binary "7zz:." --add-data "app_icon.png:." Split7zStudio.py
           mv dist/Split7zStudio "dist/${{ matrix.asset }}"
           VER="${GITHUB_REF_NAME}"
           case "$VER" in v*) VER="${VER#v}";; *) VER="0.0.0";; esac
@@ -69,7 +69,7 @@ jobs:
         run: |
           Copy-Item Split7zStudio.pyw Split7zStudio.py
           pyinstaller --noconfirm --clean --onefile --windowed --name Split7zStudio `
-            --add-binary "7za.exe;." Split7zStudio.py
+            --icon packaging/app.ico --add-binary "7za.exe;." --add-data "app_icon.png;." Split7zStudio.py
           Move-Item dist/Split7zStudio.exe "dist/${{ matrix.asset }}"
 
       # ---- publish --------------------------------------------------------

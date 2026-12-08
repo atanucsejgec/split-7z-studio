@@ -147,6 +147,22 @@ def bundled_7z():
     return None
 
 
+def app_icon_path():
+    """The app's own icon, bundled next to the executable / in the unpack dir."""
+    roots = []
+    if getattr(sys, "frozen", False):
+        roots.append(Path(sys.executable).parent)
+        if hasattr(sys, "_MEIPASS"):
+            roots.append(Path(sys._MEIPASS))
+    roots.append(Path(__file__).resolve().parent)
+    for root in roots:
+        for name in ("app_icon.png", "app.ico"):
+            p = root / name
+            if p.exists():
+                return str(p)
+    return None
+
+
 def find_7z():
     got = bundled_7z()
     if got:
@@ -1313,7 +1329,8 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_NAME)
-        self.setWindowIcon(QIcon.fromTheme("package-x-generic"))
+        _ico = app_icon_path()
+        self.setWindowIcon(QIcon(_ico) if _ico else QIcon.fromTheme("package-x-generic"))
         self.resize(940, 640)
         self.setMinimumSize(800, 560)
         self.seven = find_7z()
@@ -1680,6 +1697,9 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setDesktopFileName("split7z-extractor")
+    _ico = app_icon_path()
+    if _ico:
+        app.setWindowIcon(QIcon(_ico))
     app.setStyle("Fusion")
     f = app.font()
     if f.pointSizeF() < 11:

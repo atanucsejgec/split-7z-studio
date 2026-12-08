@@ -3,7 +3,13 @@ package com.crontel.split7zstudio
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -13,6 +19,7 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val zip = SevenZip(File(applicationInfo.nativeLibraryDir, "lib7zz.so"))
         setContent { StudioTheme { App(zip) } }
     }
@@ -36,14 +43,16 @@ fun App(zip: SevenZip) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
-    if (!granted) {
-        PermissionGate(onRequest = { context.startActivity(Storage.requestIntent(context)) })
-        return
-    }
-
-    when (screen) {
-        Screen.HOME -> Home(onExtract = { screen = Screen.EXTRACT }, onCreate = { screen = Screen.CREATE })
-        Screen.EXTRACT -> ExtractFlow(zip) { screen = Screen.HOME }
-        Screen.CREATE -> CreateFlow(zip) { screen = Screen.HOME }
+    // paint the background edge to edge, keep content clear of the system bars
+    Box(Modifier.fillMaxSize().background(C.bg)) {
+        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+            if (!granted) {
+                PermissionGate(onRequest = { context.startActivity(Storage.requestIntent(context)) })
+            } else when (screen) {
+                Screen.HOME -> Home(onExtract = { screen = Screen.EXTRACT }, onCreate = { screen = Screen.CREATE })
+                Screen.EXTRACT -> ExtractFlow(zip) { screen = Screen.HOME }
+                Screen.CREATE -> CreateFlow(zip) { screen = Screen.HOME }
+            }
+        }
     }
 }

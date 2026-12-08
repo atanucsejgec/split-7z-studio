@@ -20,7 +20,7 @@ fi
 # 3. build
 cp Split7zStudio.pyw Split7zStudio.py
 .buildvenv/bin/pyinstaller --noconfirm --clean --onefile --name Split7zStudio \
-    --add-binary "7zz:." Split7zStudio.py
+    --add-binary "7zz:." --add-data "app_icon.png:." Split7zStudio.py
 mv -f dist/Split7zStudio dist/Split7zStudio-linux-x64
 rm -f Split7zStudio.py
 echo
