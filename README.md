@@ -55,7 +55,11 @@ Prefer to run from source, or build it yourself? Read on.
   - Linux: `sudo apt install 7zip` (or `p7zip-full`)
   - Windows: install from <https://www.7-zip.org> (found automatically)
 
-## Run it
+## Run from source (for developers)
+
+**Most people don't need this** — just download a ready-made app from the
+[Releases](../../releases) above; nothing is installed and 7-Zip is already inside. The steps
+below are for running or editing the code yourself.
 
 ### Linux
 
