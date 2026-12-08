@@ -93,6 +93,41 @@ part is the one missing, nothing can be extracted, and the app says so.
 7-Zip encrypts with AES-256. If you forget the password there is **no way to recover it** —
 not by this app or any other. Keep created passwords somewhere safe.
 
+## Project layout
+
+| Path | What it is |
+|------|------------|
+| `Split7zStudio.pyw` | The whole app — one file. |
+| `requirements.txt` | Python dependency (PySide6). |
+| `run.sh` / `run-windows.bat` | Run from source (sets up a venv first). |
+| `build-linux.sh` | Build the one-file Linux app with PyInstaller. |
+| `build-deb.sh`, `packaging/` | Package the Linux binary as a `.deb` installer. |
+| `.github/workflows/build.yml` | CI that builds the Windows `.exe`, Linux binary and `.deb` and attaches them to a Release. |
+| `assets/` | README screenshots. |
+
+## Contributing
+
+Everyone is welcome to use, change and build on this project — it is open source under the
+MIT license.
+
+- **Use it or change it for yourself:** just clone or [fork](https://github.com/atanucsejgec/split-7z-studio/fork)
+  the repo and edit away. The app is a single Python file, so it is easy to read and tweak.
+- **Suggest a change back:** fork the repo, commit your change on a branch, and open a
+  **pull request**. Small, focused changes are easiest to review.
+- **Report a bug or request a feature:** open an
+  [issue](https://github.com/atanucsejgec/split-7z-studio/issues).
+
+To run your changes:
+
+```bash
+./run.sh            # Linux (or: .venv/bin/python Split7zStudio.pyw)
+```
+
+Please keep the one-file structure and the existing style, and test both the Extract and
+Create flows before opening a pull request.
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). You are free to use, copy, modify and distribute this
+software, including for your own projects, as long as the copyright notice is kept.
+
