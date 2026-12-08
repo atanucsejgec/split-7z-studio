@@ -44,6 +44,10 @@ packed inside, so there is nothing else to install.
   `sudo apt remove split7z-studio`.
 - **Any Linux (portable, no install):** download `Split7zStudio-linux-x64`, then run it, or
   `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64`
+- **Android:** download `Split7zStudio-android.apk` and open it on your phone (you may need to
+  allow installing from this source). Grant **All files access** when asked. Same features —
+  extract, rescue and create — powered by real 7-Zip built into the app. See
+  [`android/`](android/) for the Kotlin + Jetpack Compose source.
 
 Prefer to run from source, or build it yourself? Read on.
 
