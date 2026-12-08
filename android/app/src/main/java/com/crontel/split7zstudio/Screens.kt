@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,13 +40,11 @@ import java.io.File
 
 private val PAGE = 22.dp
 
-/** Fade + rise a block in, after an optional delay — for staggered entrances. */
+/** A draw-only fade + rise entrance (safe to chain after weight()). */
 @Composable
-private fun Rise(shown: Boolean, delay: Int = 0, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visible = shown,
-        enter = fadeIn(tween(420, delay)) + slideInVertically(tween(440, delay)) { it / 3 }
-    ) { content() }
+private fun Modifier.riseIn(shown: Boolean, delay: Int = 0): Modifier {
+    val a by animateFloatAsState(if (shown) 1f else 0f, tween(460, delay), label = "rise")
+    return this.graphicsLayer { alpha = a; translationY = (1f - a) * 42f }
 }
 
 /* ----------------------------- Home ----------------------------- */
@@ -55,22 +54,67 @@ fun Home(onExtract: () -> Unit, onCreate: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
-        Spacer(Modifier.height(6.dp))
-        Rise(shown) { Brand("Split, pack and rescue 7-Zip archives") }
-        Spacer(Modifier.height(32.dp))
-        Rise(shown, 90) {
-            BigChoice(R.drawable.ic_extract, "Extract", "Open split archives — even with a missing part", onExtract)
+        Spacer(Modifier.height(12.dp))
+        HomeHero(Modifier.riseIn(shown))
+        Spacer(Modifier.height(24.dp))
+        ActionPanel(R.drawable.ic_extract, "Extract",
+            "Open split archives — even with a missing part",
+            Modifier.weight(1f).riseIn(shown, 90), onExtract)
+        Spacer(Modifier.height(14.dp))
+        ActionPanel(R.drawable.ic_create, "Create",
+            "Pack files into an encrypted, split archive",
+            Modifier.weight(1f).riseIn(shown, 170), onCreate)
+        Spacer(Modifier.height(18.dp))
+        HomeFooter(Modifier.riseIn(shown, 250))
+    }
+}
+
+@Composable
+private fun HomeHero(modifier: Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(58.dp).clip(RoundedCornerShape(17.dp)).background(AccentBrush),
+            contentAlignment = Alignment.Center) {
+            Text("7z", color = Color.White, fontWeight = FontWeight.Black, fontSize = 21.sp)
         }
-        Spacer(Modifier.height(16.dp))
-        Rise(shown, 170) {
-            BigChoice(R.drawable.ic_create, "Create", "Pack files into an encrypted, split archive", onCreate)
-        }
-        Spacer(Modifier.weight(1f))
-        Rise(shown, 260) {
-            Text("Powered by 7-Zip 23.01 · AES-256", color = C.faint, fontSize = 11.sp,
-                modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Spacer(Modifier.width(15.dp))
+        Column {
+            Text("Split 7z Studio", color = C.text, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(3.dp))
+            Text("Split, pack and rescue 7-Zip archives", color = C.dim, fontSize = 13.sp)
         }
     }
+}
+
+/** A large, screen-filling action card with a soft watermark. */
+@Composable
+private fun ActionPanel(icon: Int, title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel)
+            .border(1.dp, C.line, RoundedCornerShape(22.dp)).clickableNoRipple(onClick)
+    ) {
+        Icon(painterResource(icon), null, tint = C.panel2,
+            modifier = Modifier.size(190.dp).align(Alignment.BottomEnd).offset(46.dp, 46.dp))
+        Row(Modifier.fillMaxSize().padding(26.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(66.dp).clip(RoundedCornerShape(19.dp)).background(AccentBrush),
+                contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(34.dp))
+            }
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = C.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                Text(sub, color = C.dim, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Icon(painterResource(R.drawable.ic_chevron), null, tint = C.faint, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun HomeFooter(modifier: Modifier) {
+    Text("Powered by 7-Zip 23.01 · AES-256", color = C.faint, fontSize = 11.sp,
+        modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
 @Composable
