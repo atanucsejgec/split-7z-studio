@@ -61,7 +61,8 @@ jobs:
           VER="${GITHUB_REF_NAME}"
           case "$VER" in v*) VER="${VER#v}";; *) VER="0.0.0";; esac
           bash build-deb.sh "dist/${{ matrix.asset }}" "$VER"
-          mv split7z-studio_*_amd64.deb dist/
+          # no version in the name, so releases/latest/download/... always works
+          mv split7z-studio_*_amd64.deb dist/Split7zStudio-linux.deb
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
@@ -85,10 +86,15 @@ jobs:
         with:
           files: dist/*
           body: |
-            One-click apps. Nothing to install — Python and 7-Zip are inside.
+            **One click to install:**
 
-            - **Windows:** download `Split7zStudio-windows-x64.exe` and double-click.
-              The first time, Windows SmartScreen may warn about an unknown app
-              (it is unsigned) — click **More info → Run anyway**.
-            - **Linux:** download `Split7zStudio-linux-x64`, then either run it,
-              or `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64`.
+            - **Android:** open `Split7zStudio-android.apk` and press Install (Android may ask you to allow apps from your browser).
+            - **Ubuntu / Debian:** double-click `Split7zStudio-linux.deb` and press Install.
+            - **Windows:** double-click `Split7zStudio-windows-x64.exe`. If SmartScreen warns, click **More info → Run anyway** (the app is not signed).
+            - **Any Linux, no install:** `Split7zStudio-linux-x64` (allow it to run as a program first).
+
+            **New in 1.1.0**
+
+            - Android: no "All files access" permission any more; you pick files and the save folder with Android's own picker.
+            - Android: 7-Zip 26.06, built for Android 16, and a new About & licenses screen.
+            - All: a sturdier 7-Zip engine.
