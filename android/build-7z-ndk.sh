@@ -15,7 +15,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 NDK="${ANDROID_NDK:-${ANDROID_NDK_HOME:-}}"
 API="${API:-24}"
-VER="${SEVENZIP_VERSION:-2301}"
+VER="${SEVENZIP_VERSION:-2606}"
 [ -n "$NDK" ] || { echo "Set ANDROID_NDK to your NDK path"; exit 1; }
 TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 [ -d "$TC" ] || { echo "No NDK toolchain at $TC"; exit 1; }
@@ -23,7 +23,9 @@ TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 cd "$work"
 echo ">> fetching 7-Zip $VER source"
-curl -fsSL -o src.7z "https://www.7-zip.org/a/7z${VER}-src.7z"
+# new releases are hosted on GitHub (7-zip.org links there); older ones on 7-zip.org
+curl -fsSL --retry 3 -o src.7z "https://github.com/ip7z/7zip/releases/download/${VER:0:2}.${VER:2}/7z${VER}-src.7z" ||
+  curl -fsSL --retry 3 -o src.7z "https://www.7-zip.org/a/7z${VER}-src.7z"
 mkdir src && (cd src && 7z x -y ../src.7z >/dev/null)
 
 build() {  # $1 = clang triple prefix, $2 = jniLibs abi dir
@@ -40,6 +42,11 @@ build() {  # $1 = clang triple prefix, $2 = jniLibs abi dir
 # Android folds pthread/dl into libc, so LIB2 (its -lpthread -ldl) must be empty.
 build aarch64-linux-android arm64-v8a
 build x86_64-linux-android  x86_64
+
+# 7-Zip's license (LGPL + unRAR restriction) must ship with the app; the
+# About & licenses screen reads these.
+install -D -m644 src/DOC/License.txt "$HERE/app/src/main/assets/licenses/7-zip-license.txt"
+install -D -m644 src/DOC/copying.txt "$HERE/app/src/main/assets/licenses/lgpl-2.1.txt"
 
 echo ">> done:"
 file "$HERE"/app/src/main/jniLibs/*/lib7zz.so

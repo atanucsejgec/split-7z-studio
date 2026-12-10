@@ -18,9 +18,9 @@ android {
     defaultConfig {
         applicationId = "com.crontel.split7zstudio"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.1.0"
     }
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {

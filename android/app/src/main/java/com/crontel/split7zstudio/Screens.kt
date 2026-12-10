@@ -1,6 +1,9 @@
 package com.crontel.split7zstudio
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -37,6 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 private val PAGE = 22.dp
 
@@ -50,7 +56,7 @@ private fun Modifier.riseIn(shown: Boolean, delay: Int = 0): Modifier {
 /* ----------------------------- Home ----------------------------- */
 
 @Composable
-fun Home(onExtract: () -> Unit, onCreate: () -> Unit) {
+fun Home(onExtract: () -> Unit, onCreate: () -> Unit, onAbout: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)) {
@@ -65,7 +71,7 @@ fun Home(onExtract: () -> Unit, onCreate: () -> Unit) {
             "Pack files into an encrypted, split archive",
             Modifier.weight(1f).riseIn(shown, 170), onCreate)
         Spacer(Modifier.height(18.dp))
-        HomeFooter(Modifier.riseIn(shown, 250))
+        HomeFooter(Modifier.riseIn(shown, 250).clickableNoRipple(onAbout))
     }
 }
 
@@ -113,7 +119,7 @@ private fun ActionPanel(icon: Int, title: String, sub: String, modifier: Modifie
 
 @Composable
 private fun HomeFooter(modifier: Modifier) {
-    Text("Powered by 7-Zip 23.01 · AES-256", color = C.faint, fontSize = 11.sp,
+    Text("Powered by 7-Zip 26.06 · AES-256 · About & licenses", color = C.faint, fontSize = 11.sp,
         modifier = modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 }
 
@@ -137,28 +143,6 @@ private fun BigChoice(icon: Int, title: String, sub: String, onClick: () -> Unit
         }
         Spacer(Modifier.width(10.dp))
         Icon(painterResource(R.drawable.ic_chevron), null, tint = C.faint, modifier = Modifier.size(20.dp))
-    }
-}
-
-/* ----------------------------- Permission gate ----------------------------- */
-
-@Composable
-fun PermissionGate(onRequest: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(C.bg).padding(28.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(AccentBrush),
-            contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_folder), null, tint = Color.White, modifier = Modifier.size(38.dp))
-        }
-        Spacer(Modifier.height(22.dp))
-        Text("Allow access to your files", color = C.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        Text("Split 7z Studio works directly on your archives in Downloads and other folders, " +
-            "so it needs permission to read and write your files. Nothing leaves your phone.",
-            color = C.dim, fontSize = 14.sp, lineHeight = 20.sp,
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Spacer(Modifier.height(28.dp))
-        GradientButton("Grant access", onClick = onRequest)
     }
 }
 
@@ -228,60 +212,122 @@ private fun TopBar(step: Int, steps: List<String>, onBack: () -> Unit) {
     }
 }
 
+/* ----------------------------- Output folder row ----------------------------- */
+
+@Composable
+private fun OutRow(out: Out?, onChange: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel)
+        .border(1.dp, C.line, RoundedCornerShape(12.dp)).clickableNoRipple(onChange)
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_folder), null, tint = C.accentFrom, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Save to", color = C.faint, fontSize = 11.sp)
+            Text(out?.label ?: "Choose a folder", color = C.text, fontSize = 14.sp, maxLines = 1)
+        }
+        Text("Change", color = C.accentFrom, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
 /* ----------------------------- Extract flow ----------------------------- */
 
-private enum class XStep { CHOOSE, CHECK, WORK, DONE }
+private enum class XStep { CHOOSE, PREP, CHECK, WORK, DONE }
 
 @Composable
 fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
+    val ctx = LocalContext.current
     var step by remember { mutableStateOf(XStep.CHOOSE) }
-    var picker by remember { mutableStateOf<PickMode?>(null) }
     val archives = remember { mutableStateListOf<Archive>() }
-    var source by remember { mutableStateOf<File?>(null) }
-    var outDir by remember { mutableStateOf<File?>(null) }
+    val sources = remember { mutableMapOf<String, List<Uri>>() }
+    var out by remember { mutableStateOf<Out?>(null) }
     var password by remember { mutableStateOf("") }
     var rescue by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var pct by remember { mutableStateOf(0) }
+    var title by remember { mutableStateOf("") }
     var nowName by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+    val stop = remember { AtomicBoolean(false) }
     val scope = rememberCoroutineScope()
     val steps = listOf("Choose", "Check", "Work", "Done")
 
-    BackHandler {
-        when {
-            picker != null -> picker = null
-            step == XStep.CHECK -> step = XStep.CHOOSE
-            step == XStep.WORK -> { zip.cancel(); step = XStep.CHECK }
-            step == XStep.DONE -> onHome()
-            else -> onHome()
+    LaunchedEffect(Unit) { out = withContext(Dispatchers.IO) { Storage.initialOut(ctx) } }
+    DisposableEffect(Unit) { onDispose { stop.set(true); thread { Storage.clearWork(ctx) } } }
+
+    fun load(read: () -> List<Doc>) {
+        stop.set(false); archives.clear(); sources.clear(); note = null
+        title = "Reading parts…"; nowName = ""; pct = 0; step = XStep.PREP
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stage = Storage.work(ctx, "in")
+                    val map = Storage.stageArchives(ctx, read(), stage, stop) { n, p -> nowName = n; pct = p }
+                    title = "Checking…"; nowName = ""
+                    val found = zip.collect(stage, depth = 1)
+                    found.forEach { runCatching { zip.probe(it) } }
+                    map to found
+                }
+            }
+            if (stop.get()) return@launch
+            r.onSuccess { (map, found) ->
+                sources.putAll(map); archives.addAll(found)
+                if (found.isEmpty()) {
+                    note = "No split 7z archive found. Pick every part (.001, .002, …), or the folder that holds them."
+                    step = XStep.CHOOSE
+                } else step = XStep.CHECK
+            }.onFailure { note = it.message ?: "Could not read the files"; step = XStep.CHOOSE }
         }
     }
 
-    if (picker != null) {
-        FileBrowser(
-            if (picker == PickMode.FIRST_PART) "Pick a .001 part" else "Pick a folder",
-            picker!!,
-            onPick = { files ->
-                val m = picker!!; picker = null
-                if (m == PickMode.FOLDER && step == XStep.CHECK) { outDir = files.first() }
-                else {
-                    source = files.first()
-                    archives.clear()
-                    scope.launch {
-                        val found = withContext(Dispatchers.IO) {
-                            val list = zip.collect(files.first())
-                            list.forEach { runCatching { zip.probe(it) } }
-                            list
+    val pickParts = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) load { Storage.describe(ctx, uris) }
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) load { Storage.listTree(ctx, uri) }
+    }
+    val pickOut = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch { out = withContext(Dispatchers.IO) { Storage.rememberOut(ctx, uri) } }
+    }
+
+    fun extract() {
+        val o = out ?: return pickOut.launch(null)
+        stop.set(false); pct = 0; title = "Extracting…"; step = XStep.WORK
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                val root = if (o is Out.Dir) o.dir else Storage.work(ctx, "out")
+                zip.extract(archives.toList(), password, root, false, false, rescue,
+                    onArchive = { a, _, _ -> nowName = a.name; pct = 0 },
+                    onPercent = { pct = it })
+                for (a in archives) {
+                    if (stop.get()) break
+                    if (a.result != Status.OK && a.result != Status.PARTIAL) continue
+                    if (o is Out.Tree) {
+                        val dir = a.outDir ?: continue
+                        title = "Saving to ${o.label}…"; nowName = a.name; pct = 0
+                        try { Storage.export(ctx, dir, o.uri, stop) { _, p -> pct = p } }
+                        catch (e: Exception) {
+                            a.result = Status.FAIL; a.message = "Could not save: ${e.message}"; continue
                         }
-                        archives.addAll(found)
-                        outDir = files.first().let { if (it.isDirectory) it else it.parentFile }
-                        step = XStep.CHECK
+                    }
+                    if (delete && a.result == Status.OK) {
+                        val uris = sources[a.first.absolutePath].orEmpty()
+                        a.message = if (uris.isNotEmpty() && uris.all { Storage.delete(ctx, it) })
+                            "parts deleted" else "could not delete the parts"
                     }
                 }
-            },
-            onCancel = { picker = null }
-        )
-        return
+            }
+            if (!stop.get()) step = XStep.DONE
+        }
+    }
+
+    BackHandler {
+        when (step) {
+            XStep.CHOOSE, XStep.DONE -> onHome()
+            XStep.PREP -> { stop.set(true); step = XStep.CHOOSE }
+            XStep.CHECK -> step = XStep.CHOOSE
+            XStep.WORK -> { stop.set(true); zip.cancel(); step = XStep.CHECK }
+        }
     }
 
     AnimatedContent(step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(170)) },
@@ -292,12 +338,21 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("What do you want to open?", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
-            BigChoice(R.drawable.ic_folder, "A folder", "Scan it for every split archive inside")
-            { picker = PickMode.FOLDER }
+            BigChoice(R.drawable.ic_archive, "Pick the parts", "Select every part: .001, .002, …")
+            { pickParts.launch(arrayOf("*/*")) }
             Spacer(Modifier.height(14.dp))
-            BigChoice(R.drawable.ic_archive, "A single archive", "Pick the .001 part directly")
-            { picker = PickMode.FIRST_PART }
+            BigChoice(R.drawable.ic_folder, "A folder", "Scan it for every split archive inside")
+            { pickFolder.launch(null) }
+            Spacer(Modifier.height(12.dp))
+            Text("Android doesn't let apps open the whole Download folder. For files there, use \"Pick the parts\".",
+                color = C.faint, fontSize = 12.sp, lineHeight = 17.sp)
+            note?.let {
+                Spacer(Modifier.height(16.dp))
+                Text(it, color = C.warn, fontSize = 13.sp, lineHeight = 18.sp)
+            }
         }
+
+        XStep.PREP -> Progress(title, pct, nowName) { stop.set(true); step = XStep.CHOOSE }
 
         XStep.CHECK -> {
             val locked = archives.any { it.locked }
@@ -315,32 +370,21 @@ fun ExtractFlow(zip: SevenZip, onHome: () -> Unit) {
                 val anyBroken = archives.any { it.missing.isNotEmpty() || it.problem.isNotEmpty() }
                 if (anyBroken) Toggle("Rescue mode", "Save what survives a missing or damaged part", rescue) { rescue = it }
                 Toggle("Delete parts after", "Remove the .001, .002 … once extracted", delete) { delete = it }
+                Spacer(Modifier.height(10.dp))
+                OutRow(out) { pickOut.launch(null) }
                 Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    GhostButton("Output…") { picker = PickMode.FOLDER }
-                    Spacer(Modifier.width(10.dp))
-                    GradientButton("Extract", enabled = archives.any { it.problem.isEmpty() }) {
-                        pct = 0; step = XStep.WORK
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                zip.extract(archives.toList(), password, outDir, delete, false, rescue,
-                                    onArchive = { a, _, _ -> nowName = a.name; pct = 0 },
-                                    onPercent = { pct = it })
-                            }
-                            step = XStep.DONE
-                        }
-                    }
-                }
+                GradientButton(if (out == null) "Choose folder…" else "Extract",
+                    enabled = archives.any { it.problem.isEmpty() },
+                    modifier = Modifier.align(Alignment.End)) { extract() }
             }
         }
 
-        XStep.WORK -> Progress("Extracting…", pct, nowName) {
-            zip.cancel(); step = XStep.CHECK
+        XStep.WORK -> Progress(title, pct, nowName) {
+            stop.set(true); zip.cancel(); step = XStep.CHECK
         }
 
         XStep.DONE -> DonePage(
-            "Done", archives.map { Triple(it.name, it.result, it.message) },
-            outDir?.absolutePath, onHome)
+            "Done", archives.map { Triple(it.name, it.result, it.message) }, out?.label, onHome)
     } }
 }
 
@@ -376,36 +420,81 @@ private val SPLITS = listOf("One file" to 0L, "100 MB" to 100L * 1024 * 1024,
 
 @Composable
 fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
+    val ctx = LocalContext.current
     var step by remember { mutableStateOf(CStep.CHOOSE) }
-    var pickMany by remember { mutableStateOf(false) }
-    val sources = remember { mutableStateListOf<File>() }
+    val files = remember { mutableStateListOf<Doc>() }
+    var tree by remember { mutableStateOf<Uri?>(null) }
+    var treeLabel by remember { mutableStateOf("") }
+    var out by remember { mutableStateOf<Out?>(null) }
     var name by remember { mutableStateOf("archive") }
     var password by remember { mutableStateOf("") }
     var hideNames by remember { mutableStateOf(true) }
     var level by remember { mutableStateOf(5) }
     var split by remember { mutableStateOf(0L) }
     var pct by remember { mutableStateOf(0) }
+    var title by remember { mutableStateOf("") }
+    var nowName by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<PackResult?>(null) }
+    val stop = remember { AtomicBoolean(false) }
     val scope = rememberCoroutineScope()
     val steps = listOf("Choose", "Options", "Work", "Done")
 
-    BackHandler {
-        when {
-            pickMany -> pickMany = false
-            step == CStep.OPTIONS -> step = CStep.CHOOSE
-            step == CStep.WORK -> { zip.cancel(); step = CStep.OPTIONS }
-            step == CStep.DONE -> onHome()
-            else -> onHome()
+    LaunchedEffect(Unit) { out = withContext(Dispatchers.IO) { Storage.initialOut(ctx) } }
+    DisposableEffect(Unit) { onDispose { stop.set(true); thread { Storage.clearWork(ctx) } } }
+
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val docs = withContext(Dispatchers.IO) { Storage.describe(ctx, uris) }
+            if (docs.isEmpty()) return@launch
+            files.clear(); files.addAll(docs); tree = null
+            name = docs.first().name.substringBeforeLast('.').ifBlank { "archive" }
+            step = CStep.OPTIONS
+        }
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            val n = withContext(Dispatchers.IO) { Storage.treeName(ctx, uri) }
+            files.clear(); tree = uri; treeLabel = n; name = n
+            step = CStep.OPTIONS
+        }
+    }
+    val pickOut = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch { out = withContext(Dispatchers.IO) { Storage.rememberOut(ctx, uri) } }
+    }
+
+    fun create() {
+        val o = out ?: return pickOut.launch(null)
+        val base = name.trim()
+        stop.set(false); pct = 0; title = "Reading files…"; nowName = ""; step = CStep.WORK
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                try {
+                    val inputs = Storage.stageSources(ctx, files.toList(), tree, Storage.work(ctx, "src"), stop)
+                    { n, p -> nowName = n; pct = p }
+                    val dir = if (o is Out.Dir) o.dir else Storage.work(ctx, "out")
+                    val outFile = Storage.freshArchive(dir, base)
+                    title = "Creating archive…"; nowName = outFile.name; pct = 0
+                    val res = zip.pack(inputs, outFile, password, hideNames, level, split) { pct = it }
+                    if (res.ok && o is Out.Tree) {
+                        title = "Saving to ${o.label}…"
+                        res.parts.forEach { part -> Storage.export(ctx, part, o.uri, stop) { n, p -> nowName = n; pct = p } }
+                    }
+                    res
+                } catch (e: Exception) {
+                    PackResult(File("$base.7z"), message = e.message ?: "Failed")
+                } finally { Storage.clearWork(ctx) }
+            }
+            result = r
+            if (!stop.get()) step = CStep.DONE
         }
     }
 
-    if (pickMany) {
-        FileBrowser("Pick files & folders", PickMode.MANY,
-            onPick = { sources.clear(); sources.addAll(it); pickMany = false
-                if (name == "archive") name = it.first().nameWithoutExtension.ifEmpty { "archive" }
-                step = CStep.OPTIONS },
-            onCancel = { pickMany = false })
-        return
+    BackHandler {
+        when (step) {
+            CStep.CHOOSE, CStep.DONE -> onHome()
+            CStep.OPTIONS -> step = CStep.CHOOSE
+            CStep.WORK -> { stop.set(true); zip.cancel(); step = CStep.OPTIONS }
+        }
     }
 
     AnimatedContent(step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(170)) },
@@ -416,17 +505,21 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("What do you want to pack?", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
-            BigChoice(R.drawable.ic_folder, "Pick files & folders", "Choose what goes into the archive")
-            { pickMany = true }
+            BigChoice(R.drawable.ic_file, "Pick files", "Choose one or more files")
+            { pickFiles.launch(arrayOf("*/*")) }
+            Spacer(Modifier.height(14.dp))
+            BigChoice(R.drawable.ic_folder, "Pick a folder", "Pack a whole folder with everything in it")
+            { pickFolder.launch(null) }
         }
 
         CStep.OPTIONS -> Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE)
             .verticalScroll(rememberScrollState())) {
             TopBar(1, steps) { step = CStep.CHOOSE }
             Spacer(Modifier.height(18.dp))
-            Text("${sources.size} item(s) selected", color = C.dim, fontSize = 13.sp)
+            Text(if (tree != null) "Folder: $treeLabel" else "${files.size} file(s) selected",
+                color = C.dim, fontSize = 13.sp)
             Spacer(Modifier.height(14.dp))
-            OutlinedTextField(name, { name = it.replace(Regex("[\\\\/]"), "") }, singleLine = true,
+            OutlinedTextField(name, { name = it.replace(Regex("[\\\\/:*?\"<>|]"), "") }, singleLine = true,
                 label = { Text("Archive name") }, modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -447,31 +540,77 @@ fun CreateFlow(zip: SevenZip, onHome: () -> Unit) {
             Text("Split into", color = C.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             ChipRow(SPLITS.map { it.first }, SPLITS.indexOfFirst { it.second == split }) { split = SPLITS[it].second }
-            Spacer(Modifier.height(26.dp))
-            GradientButton("Create archive", enabled = sources.isNotEmpty() && name.isNotBlank(),
-                modifier = Modifier.align(Alignment.End)) {
-                pct = 0; step = CStep.WORK
-                val out = File(sources.first().parentFile, "$name.7z")
-                scope.launch {
-                    val r = withContext(Dispatchers.IO) {
-                        zip.pack(sources.toList(), out, password, hideNames, level, split) { pct = it }
-                    }
-                    result = r; step = CStep.DONE
-                }
-            }
+            Spacer(Modifier.height(18.dp))
+            OutRow(out) { pickOut.launch(null) }
+            Spacer(Modifier.height(22.dp))
+            GradientButton(if (out == null) "Choose folder…" else "Create archive",
+                enabled = (files.isNotEmpty() || tree != null) && name.isNotBlank(),
+                modifier = Modifier.align(Alignment.End)) { create() }
         }
 
-        CStep.WORK -> Progress("Creating archive…", pct, "$name.7z") { zip.cancel(); step = CStep.OPTIONS }
+        CStep.WORK -> Progress(title, pct, nowName) { stop.set(true); zip.cancel(); step = CStep.OPTIONS }
 
         CStep.DONE -> {
             val r = result
+            val nm = r?.outFile?.name ?: "${name.trim()}.7z"
             val rows = if (r != null && r.ok)
-                listOf(Triple("$name.7z", Status.OK,
+                listOf(Triple(nm, Status.OK,
                     "${r.parts.size} part(s) · ${humanSize(r.size)}" + if (r.locked) " · encrypted" else ""))
-            else listOf(Triple("$name.7z", Status.FAIL, r?.message ?: "Failed"))
-            DonePage("Done", rows, result?.outFile?.parentFile?.absolutePath, onHome)
+            else listOf(Triple(nm, Status.FAIL, r?.message?.ifEmpty { null } ?: "Failed"))
+            DonePage("Done", rows, if (r?.ok == true) out?.label else null, onHome)
         }
     } }
+}
+
+/* ----------------------------- About & licenses ----------------------------- */
+
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    BackHandler(onBack = onBack)
+    val version = remember {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
+    }
+    fun asset(path: String) =
+        runCatching { ctx.assets.open(path).bufferedReader().use { it.readText() } }.getOrDefault("")
+    val sevenZip = remember { asset("licenses/7-zip-license.txt") }
+    val lgpl = remember { asset("licenses/lgpl-2.1.txt") }
+    var showLgpl by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(C.bg).padding(PAGE).verticalScroll(rememberScrollState())) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_back), null, tint = C.dim,
+                modifier = Modifier.size(24.dp).clickableNoRipple(onBack))
+            Spacer(Modifier.width(14.dp))
+            Text("About & licenses", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Split 7z Studio $version", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Text("Everything happens on your phone. The app has no internet access, collects no data " +
+            "and only sees the files and folders you pick.", color = C.dim, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(6.dp))
+        Text("Copyright © 2026 Atanu Biswas. Released under the MIT License.",
+            color = C.faint, fontSize = 12.sp, lineHeight = 17.sp)
+
+        Spacer(Modifier.height(24.dp))
+        Text("7-Zip 26.06", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Text("This app runs the 7-Zip command-line program (7zz) by Igor Pavlov, built for Android " +
+            "from the original, unmodified source code. Its source code is available at www.7-zip.org.",
+            color = C.dim, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(sevenZip, color = C.faint, fontSize = 11.sp, lineHeight = 15.sp,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        Spacer(Modifier.height(16.dp))
+        GhostButton(if (showLgpl) "Hide the GNU LGPL text" else "Show the GNU LGPL 2.1 text") { showLgpl = !showLgpl }
+        if (showLgpl) {
+            Spacer(Modifier.height(12.dp))
+            Text(lgpl, color = C.faint, fontSize = 11.sp, lineHeight = 15.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        }
+        Spacer(Modifier.height(24.dp))
+    }
 }
 
 @Composable
@@ -529,7 +668,7 @@ private fun DonePage(title: String, rows: List<Triple<String, Status, String>>, 
             }
         }
         if (folder != null) {
-            Text("Saved in: ${folder.removePrefix(Storage.root.absolutePath).ifEmpty { "/" }}",
+            Text("Saved in: $folder",
                 color = C.faint, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
         }
