@@ -1,16 +1,48 @@
-# Split 7z Studio
+<h1 align="center">Split 7z Studio</h1>
 
-A small, friendly desktop app for **extracting and creating split 7-Zip archives**
-(`name.7z.001`, `name.7z.002`, …) — the kind you get when a large download, such as a
-video course, is cut into pieces.
+<div align="center">
 
-It walks you through four clear steps, shows what is inside before you start, can **rescue
-files from archives with missing or damaged parts**, and can **pack a folder into an
-encrypted, split archive**. One Python file, runs on **Linux and Windows**.
+[![Latest release](https://img.shields.io/github/v/release/atanucsejgec/split-7z-studio?style=for-the-badge&label=Split%207z%20Studio&color=00D4FF)](https://github.com/atanucsejgec/split-7z-studio/releases/latest)
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-Ubuntu%20%2F%20Debian-E95420?style=for-the-badge&logo=linux&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)
+[![License](https://img.shields.io/badge/License-MIT-00C87A?style=for-the-badge)](LICENSE)
 
-![Checking a split archive before extracting](assets/extract-check.png)
+**Extract and create split 7-Zip archives, and rescue files even when a part is missing**
 
-## What it does
+<a href="https://drive.google.com/file/d/1f2b9AzNPDwcVuIL2n3Hp6gR4zXKcnFRc/view?usp=sharing"><img src="docs/download-android.svg" alt="Download the Android APK" width="222"></a>
+<a href="https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux.deb"><img src="docs/download-linux.svg" alt="Download for Linux (.deb)" width="222"></a>
+<a href="https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-windows-x64.exe"><img src="docs/download-windows.svg" alt="Download for Windows (.exe)" width="222"></a>
+
+[📱 Android APK](https://drive.google.com/file/d/1f2b9AzNPDwcVuIL2n3Hp6gR4zXKcnFRc/view?usp=sharing) • [🐧 Linux .deb](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux.deb) • [🪟 Windows .exe](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-windows-x64.exe) • [📦 All releases](https://github.com/atanucsejgec/split-7z-studio/releases) • [🐛 Report Bug](https://github.com/atanucsejgec/split-7z-studio/issues/new)
+
+</div>
+
+---
+
+## 📱 Screenshots
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center"><img src="assets/extract-check.png" width="380" alt="Checking a split archive before extracting"></td>
+      <td align="center"><img src="assets/create-options.png" width="380" alt="Creating an encrypted, split archive"></td>
+      <td align="center"><img src="assets/android-home.png" width="190" alt="Split 7z Studio on Android"></td>
+    </tr>
+    <tr>
+      <td align="center"><b>Check before extracting</b></td>
+      <td align="center"><b>Encrypt and split</b></td>
+      <td align="center"><b>Android</b></td>
+    </tr>
+  </table>
+</div>
+
+---
+
+## ✨ Features
+
+A big download, such as a video course, is often cut into pieces (`name.7z.001`, `name.7z.002`, …). This app joins and
+opens them, and makes them, in four clear steps.
 
 **Extract**
 - Finds every split archive in a folder (and its subfolders), in `name.7z.001` or
@@ -28,42 +60,40 @@ encrypted, split archive**. One Python file, runs on **Linux and Windows**.
   keep it as one file.
 - Store mode for already-compressed files (videos, photos) packs fast with no size loss.
 
-![Creating an encrypted, split archive](assets/create-options.png)
+### 🛟 How the rescue works
 
-## Download (one-click apps — nothing to install)
+A split 7-Zip archive keeps its list of files in the **last** part. As long as that part is
+present, Split 7z Studio can open the archive even when a middle part is missing: while
+7-Zip runs, it puts a temporary empty stand-in where the missing part should be (it uses no
+disk space and is removed afterwards). Every file that lies outside the missing part comes
+out whole; files that lie inside it come out broken and are listed for you. If the **last**
+part is the one missing, nothing can be extracted, and the app says so.
 
-Grab a ready-made app from the **[Releases](../../releases)** page. Python and 7-Zip are
-packed inside, so there is nothing else to install.
+### 🔐 A note on passwords
 
-- **Windows:** download `Split7zStudio-windows-x64.exe` and double-click it. The first time,
-  Windows SmartScreen may warn about an unknown app (it is unsigned) — click
-  **More info → Run anyway**.
-- **Ubuntu / Debian (one-click install):** download `split7z-studio_*_amd64.deb`,
-  double-click it to install (or `sudo apt install ./split7z-studio_*_amd64.deb`). It then
-  appears in your app menu, with an icon, like any installed app. Remove it anytime with
-  `sudo apt remove split7z-studio`.
-- **Any Linux (portable, no install):** download `Split7zStudio-linux-x64`, then run it, or
-  `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64`
-- **Android:** download `Split7zStudio-android.apk` and open it on your phone (you may need to
-  allow installing from this source). Grant **All files access** when asked. Same features —
-  extract, rescue and create — powered by real 7-Zip built into the app. See
-  [`android/`](android/) for the Kotlin + Jetpack Compose source.
+7-Zip encrypts with AES-256. If you forget the password there is **no way to recover it** —
+not by this app or any other. Keep created passwords somewhere safe.
 
-Prefer to run from source, or build it yourself? Read on.
+---
 
-## Requirements
+## 📲 Download & Install
 
-- **Python 3.9 or newer**
-- **PySide6** — `pip install PySide6-Essentials`
-- **7-Zip**
-  - Linux: `sudo apt install 7zip` (or `p7zip-full`)
-  - Windows: install from <https://www.7-zip.org> (found automatically)
+Nothing else to install: 7-Zip is already inside.
 
-## Run from source (for developers)
+| System | Download | Then |
+|---|---|---|
+| **Android 7.0+** | [Split 7z Studio.apk](https://drive.google.com/file/d/1f2b9AzNPDwcVuIL2n3Hp6gR4zXKcnFRc/view?usp=sharing) ([mirror](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-android.apk)) | Open it and press **Install**. If Android asks, allow installing from your browser or Drive. |
+| **Ubuntu / Debian** | [Split7zStudio-linux.deb](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux.deb) | Double-click it and press **Install**. It appears in your app menu. |
+| **Windows** | [Split7zStudio-windows-x64.exe](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-windows-x64.exe) | Double-click it. If SmartScreen warns (the app is not signed), click **More info → Run anyway**. |
+| **Any Linux, no install** | [Split7zStudio-linux-x64](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux-x64) | `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64` |
 
-**Most people don't need this** — just download a ready-made app from the
-[Releases](../../releases) above; nothing is installed and 7-Zip is already inside. The steps
-below are for running or editing the code yourself.
+The Android app needs no file permission: you choose the files and the save folder yourself. New versions install over the old one.
+
+---
+
+## 🛠️ Build from Source
+
+You need Python 3.9 or newer, `PySide6-Essentials` and 7-Zip.
 
 ### Linux
 
@@ -87,21 +117,40 @@ python3 -m venv .venv
 3. In a terminal: `pip install PySide6-Essentials`
 4. Double-click **`Split7zStudio.pyw`** (no console window appears).
 
-## How the rescue works
+### Android
 
-A split 7-Zip archive keeps its list of files in the **last** part. As long as that part is
-present, Split 7z Studio can open the archive even when a middle part is missing: while
-7-Zip runs, it puts a temporary empty stand-in where the missing part should be (it uses no
-disk space and is removed afterwards). Every file that lies outside the missing part comes
-out whole; files that lie inside it come out broken and are listed for you. If the **last**
-part is the one missing, nothing can be extracted, and the app says so.
+Open the [`android/`](android/) folder in Android Studio, or run `./gradlew assembleDebug` in it (JDK 17 or 21).
 
-## A note on passwords
+---
 
-7-Zip encrypts with AES-256. If you forget the password there is **no way to recover it** —
-not by this app or any other. Keep created passwords somewhere safe.
+## 🏗️ Tech Stack
 
-## Project layout
+| Technology | Purpose |
+|---|---|
+| 7-Zip | Extracting, packing, splitting and AES-256 encryption |
+| Python + PySide6 | The Linux and Windows app |
+| Kotlin + Jetpack Compose | The Android app |
+| Android NDK | Builds the real 7-Zip for phones |
+| PyInstaller + GitHub Actions | Build the one-file apps |
+
+---
+
+## 🗺️ Architecture
+
+```mermaid
+flowchart LR
+    A([Parts or a folder]) --> B[Check: parts, size, password]
+    B -->|all fine| C[7-Zip extracts]
+    B -->|part missing or damaged| D[Rescue mode: stand-in part]
+    D --> C
+    C --> E[(Your files)]
+    F([Files to pack]) --> G[7-Zip: split and encrypt]
+    G --> H[(.7z.001, .002, ...)]
+```
+
+---
+
+## 📁 Project Structure
 
 | Path | What it is |
 |------|------------|
@@ -111,9 +160,40 @@ not by this app or any other. Keep created passwords somewhere safe.
 | `build-linux.sh` | Build the one-file Linux app with PyInstaller. |
 | `build-deb.sh`, `packaging/` | Package the Linux binary as a `.deb` installer. |
 | `.github/workflows/build.yml` | CI that builds the Windows `.exe`, Linux binary and `.deb` and attaches them to a Release. |
-| `assets/` | README screenshots. |
+| `android/` | The Android app (Kotlin, Jetpack Compose). |
+| `tests/` | Tests of the 7-Zip engine. |
+| `assets/`, `docs/` | README pictures. |
 
-## Contributing
+---
+
+## ❓ FAQ
+
+**Q: A part is missing. Can I still open the archive?**
+Often, yes. Turn on **Rescue mode**: every file outside the missing part is saved. If the **last** part is missing, nothing can be extracted.
+
+**Q: I forgot the password. Can the app recover it?**
+No. 7-Zip uses AES-256, and nobody can open it without the password.
+
+**Q: On Android, why can't I pick the whole Download folder?**
+Android doesn't let apps open all of it. Use **Pick the parts** and select every part instead.
+
+---
+
+## 👨‍💻 Developer
+
+<div align="center">
+
+**Atanu Biswas**
+
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/atanucsejgec)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/atanu-biswas-58aa0b28b/)
+[![Instagram](https://img.shields.io/badge/Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/atanubiswas7450/)
+
+</div>
+
+---
+
+## 🤝 Contributors
 
 Everyone is welcome to use, change and build on this project — it is open source under the
 MIT license.
@@ -134,8 +214,41 @@ To run your changes:
 Please keep the one-file structure and the existing style, and test both the Extract and
 Create flows before opening a pull request.
 
-## License
+<div align="center">
+
+[![Contributors](https://contrib.rocks/image?repo=atanucsejgec/split-7z-studio)](https://github.com/atanucsejgec/split-7z-studio/graphs/contributors)
+
+</div>
+
+---
+
+## 📄 License
 
 MIT — see [LICENSE](LICENSE). You are free to use, copy, modify and distribute this
 software, including for your own projects, as long as the copyright notice is kept.
 
+The apps include [7-Zip](https://www.7-zip.org), which is under the GNU LGPL with the unRAR restriction.
+
+---
+
+## 🙏 Acknowledgements
+
+* 7-Zip by Igor Pavlov
+* PySide6 (Qt for Python)
+* Jetpack Compose
+
+<sub>The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).</sub>
+
+---
+
+<div align="center">
+
+⭐ If you find this app useful, please star the repository! ⭐
+
+[📱 Android APK](https://drive.google.com/file/d/1f2b9AzNPDwcVuIL2n3Hp6gR4zXKcnFRc/view?usp=sharing) • [🐧 Linux .deb](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux.deb) • [🪟 Windows .exe](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-windows-x64.exe) • [📦 All releases](https://github.com/atanucsejgec/split-7z-studio/releases) • [🐛 Report Bug](https://github.com/atanucsejgec/split-7z-studio/issues/new)
+
+</div>
+
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:7F52FF,100:00D4FF&height=120&section=footer&animation=fadeIn" width="100%"/>
+</p>
