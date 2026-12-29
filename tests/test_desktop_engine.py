@@ -3,28 +3,11 @@ Unit tests for the pure, GUI-free logic of the desktop app (Split7zStudio.pyw):
 split-part detection and grouping, missing-part detection, the error-to-reason
 mapping, and the is_7z / human / output_name / saved helpers.
 
-The desktop module imports PySide6 at load time (and exits if it is absent), so
-these tests are skipped when PySide6 is not installed. Run them in the same
-environment that runs the app, e.g.:
-
-    pip install PySide6-Essentials pytest
-    pytest tests/
+conftest.py loads the app as "split7z_app" (and says how to run the tests).
 """
-import importlib.util
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
-import pytest
-
-pytest.importorskip("PySide6")  # the module below needs PySide6 to import at all
-
-# The app lives in a ".pyw" file, which the default import machinery does not treat
-# as Python source, so load it with an explicit source loader.
-_ROOT = Path(__file__).resolve().parent.parent
-_loader = SourceFileLoader("split7z_app", str(_ROOT / "Split7zStudio.pyw"))
-_spec = importlib.util.spec_from_loader("split7z_app", _loader)
-app = importlib.util.module_from_spec(_spec)
-_loader.exec_module(app)
+import split7z_app as app
 
 SIG = b"7z\xbc\xaf\x27\x1c"
 
