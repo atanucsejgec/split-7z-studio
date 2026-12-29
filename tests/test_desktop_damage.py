@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import split7z_app as app
-from conftest import SIX, noise
+from conftest import SIX, noise, slashes
 
 
 def flip(part, at, count=1):
@@ -365,7 +365,7 @@ def test_no_damage_goes_unnoticed_and_nothing_whole_is_lost(lab, seed):
     if a.result == "fail":                      # only if really nothing could be saved
         assert hurt and not whole, (a.message, hurt)
     else:
-        assert set(files) - whole == set(a.damaged), (a.message, hurt)
+        assert set(files) - whole == set(map(slashes, a.damaged)), (a.message, hurt)
         assert a.result == ("partial" if a.damaged else "ok")
         assert set(a.missing) == {n for n in hurt if hurt[n] == "missing"}
         assert set(a.short) == {n for n in hurt if hurt[n] == "cut short"}

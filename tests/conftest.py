@@ -38,6 +38,11 @@ def noise(size, seed=1):
     return random.Random(seed).randbytes(size)
 
 
+def slashes(path):
+    """A name inside an archive as it is written on Linux. On Windows 7-Zip says "a\\b"."""
+    return path.replace(os.sep, "/")
+
+
 # for tests that take away the right to read or write, which nothing takes from root
 needs_rights = pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs a normal user on Linux")
 SIX = {f"f{i}.bin": noise(3000, i) for i in range(1, 7)}
@@ -100,10 +105,10 @@ class Lab:
 
     def names(self, first, password=""):
         """The names inside an archive, as 7-Zip itself lists them."""
-        out = subprocess.run([self.seven, "l", "-slt", "-spd", "-p" + password, str(first)],
+        out = subprocess.run([self.seven, "l", "-slt", "-spd", "-sccUTF-8", "-p" + password, str(first)],
                              capture_output=True, stdin=subprocess.DEVNULL).stdout.decode()
-        body = out.split("\n----------\n", 1)[-1]
-        return {ln[7:] for ln in body.splitlines() if ln.startswith("Path = ")}
+        body = out.replace("\r\n", "\n").split("\n----------\n", 1)[-1]
+        return {slashes(ln[7:]) for ln in body.splitlines() if ln.startswith("Path = ")}
 
 
 @pytest.fixture(autouse=True)

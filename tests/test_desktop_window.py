@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import split7z_app as app
-from conftest import SIX, needs_rights, noise, until
+from conftest import SIX, needs_rights, noise, slashes, until
 from PySide6.QtCore import QMimeData
 from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
@@ -169,7 +169,7 @@ def test_single_files_can_be_picked(window, lab, monkeypatch):
         return True
     monkeypatch.setattr(app.FilePicker, "exec", pick)
     window.check.cards[0].choose.click()
-    assert window.archives[0].chosen == {f"Week 1/Lesson 1.{n}.mp4" for n in (1, 2, 3)}
+    assert set(map(slashes, window.archives[0].chosen)) == {f"Week 1/Lesson 1.{n}.mp4" for n in (1, 2, 3)}
     assert "3 of 6 files" in window.check.cards[0].meta.text()
     extract(window)
     assert sorted(p.name for p in (folder / "course").rglob("*.mp4")) == [
@@ -184,7 +184,7 @@ def test_all_and_none_only_touch_the_files_that_are_shown(qapp, lab):
     picker.search.setText("lesson 2")
     picker.all.click()
     picker.search.clear()
-    assert picker.chosen() == {f"Week 2/Lesson 2.{n}.mp4" for n in (1, 2, 3)}
+    assert set(map(slashes, picker.chosen())) == {f"Week 2/Lesson 2.{n}.mp4" for n in (1, 2, 3)}
 
 
 def test_hidden_file_names_are_shown_once_the_password_is_typed(window, lab, monkeypatch):
@@ -454,6 +454,7 @@ def test_the_theme_can_be_changed_while_the_window_is_open(window):
         assert window.grab().toImage().pixelColor(600, 8).name() == app.THEMES[theme]["bg"]
 
 
+@not_windows            # no file can have such a name there
 def test_names_are_never_read_as_formatting(window, lab):
     name = "<b>bold</b> &amp; <img src=x>".replace("/", "_")
     load(window, lab.archive(SIX, f"{name}.7z", "-v4k"))
@@ -464,7 +465,7 @@ def test_names_are_never_read_as_formatting(window, lab):
 
 
 def test_long_names_do_not_make_a_page_wider_than_the_window(window, lab):
-    long = "a very long name " * 9
+    long = ("a very long name " * (4 if os.name == "nt" else 9)).strip()      # Windows: 260 letters with all folders
     load(window, lab.archive({f"{long}.txt": noise(9000)}, "data.7z", "-v4k", folder=long))
     window.set_mode("create")
     window.add_sources([str(lab.root / long / "data.7z.001"), str(lab.root / long)])

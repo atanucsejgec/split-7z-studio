@@ -17,9 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, python: '3.9', system: linux}       # the oldest Python that works
-          - {os: ubuntu-latest, python: '3.13', system: linux}
-          - {os: windows-latest, python: '3.13', system: windows}
+          - {os: ubuntu-24.04, python: '3.9', system: linux, screen: offscreen}     # the oldest Python that works
+          - {os: ubuntu-latest, python: '3.13', system: linux, screen: offscreen}
+          - {os: windows-latest, python: '3.13', system: windows, screen: windows}  # a real one, with its own letters
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -35,7 +35,7 @@ jobs:
       - run: packaging/get-7zip.sh ${{ matrix.system }}
       - run: pytest tests/ -q
         env:
-          QT_QPA_PLATFORM: offscreen
+          QT_QPA_PLATFORM: ${{ matrix.screen }}
 
   android:
     runs-on: ubuntu-latest

@@ -160,6 +160,7 @@ def test_an_old_7zip_is_not_given_switches_it_does_not_know(lab, fake, level):
     assert 1 <= threads and (threads + 1) // 2 * book * 12 * 2 ** 20 < max(app.free_memory(), 2 ** 30)
 
 
+@not_windows
 def test_error_messages_come_in_english_whatever_the_language(monkeypatch):
     monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
     monkeypatch.setenv("LANGUAGE", "de")
@@ -170,6 +171,7 @@ def test_error_messages_come_in_english_whatever_the_language(monkeypatch):
     assert app.child_env()["LC_CTYPE"] == "C.UTF-8"
 
 
+@not_windows
 def test_other_programs_do_not_get_the_packaged_apps_libraries(monkeypatch):
     monkeypatch.setattr(app.sys, "frozen", True, raising=False)
     monkeypatch.setenv("LD_LIBRARY_PATH", "/tmp/_MEI1234")
