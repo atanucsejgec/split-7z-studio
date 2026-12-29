@@ -25,14 +25,20 @@
 <div align="center">
   <table>
     <tr>
-      <td align="center"><img src="assets/extract-check.png" width="380" alt="Checking a split archive before extracting"></td>
-      <td align="center"><img src="assets/create-options.png" width="380" alt="Creating an encrypted, split archive"></td>
-      <td align="center"><img src="assets/android-home.png" width="190" alt="Split 7z Studio on Android"></td>
+      <td align="center"><img src="assets/extract-check.png" width="400" alt="Three archives are found; one of them lacks part .003, and 6 of its 8 files can still be saved"></td>
+      <td align="center"><img src="assets/extract-done.png" width="400" alt="The result: which files are damaged, and that part .003 has to be downloaded again"></td>
     </tr>
     <tr>
       <td align="center"><b>Check before extracting</b></td>
+      <td align="center"><b>Save what is left, and know what to download again</b></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="assets/create-options.png" width="400" alt="Name, size of the parts, password and checksum file for a new archive"></td>
+      <td align="center"><img src="assets/android-home.png" width="180" alt="Split 7z Studio on Android"></td>
+    </tr>
+    <tr>
       <td align="center"><b>Encrypt and split</b></td>
-      <td align="center"><b>Android</b></td>
+      <td align="center"><b>The same on Android</b></td>
     </tr>
   </table>
 </div>
@@ -42,32 +48,42 @@
 ## ✨ Features
 
 A big download, such as a video course, is often cut into pieces (`name.7z.001`, `name.7z.002`, …). This app joins and
-opens them, and makes them, in four clear steps.
+opens them, and makes them, in four clear steps. The Linux, Windows and Android apps can do the same.
 
 **Extract**
-- Finds every split archive in a folder (and its subfolders), in `name.7z.001` or
-  `name_7z.001` style.
-- Shows each archive with its size, part count and status **before** extracting.
-- Detects a missing part or a wrong password and explains it in plain words.
-- **Rescue mode:** when a part is missing or damaged, it still saves every file that is
-  not inside the broken part, and lists the damaged ones in `DAMAGED FILES.txt`.
-- Optional: delete the parts after a successful extraction to save space.
+- Finds every archive in a folder and its subfolders, split (`name.7z.001` or `name_7z.001`) or in one piece. Single
+  `.7z` and `.zip` files work too.
+- Shows each archive **before** extracting: its parts drawn to scale, what is missing or not fully downloaded, how many
+  files can still be saved, and whether the disk has enough room.
+- **Rescues** what is left: when a part is missing or damaged, every file outside of it still comes out whole, and the
+  damaged ones are listed in `DAMAGED FILES.txt`.
+- **Names the parts to download again**, exactly if there is a checksum file (`.sfv`, `.md5`, `.sha1`, `.sha256`) next to
+  them. One click copies the names.
+- Extract everything or only the files you choose, or just test the archive without writing anything.
+- Checks the password before it starts, also when even the file names are hidden.
+- If the folder exists already: make a new one, replace the files, or add only what is missing.
+- Optional: delete the parts when everything came out without errors.
 
 **Create**
-- Packs a folder, or any set of files, into a single `.7z` archive.
-- Optional password, with the file names hidden too (AES-256).
-- Split into parts of any size (100 MB, 1 GB, 4 GB for FAT32/DVD, or a custom size), or
-  keep it as one file.
-- Store mode for already-compressed files (videos, photos) packs fast with no size loss.
+- Packs any files and folders into one `.7z`, split into parts of any size (100 MB, 700 MB, 4 GB for USB sticks and DVDs,
+  or your own size) or in one piece. The number of parts is shown beforehand.
+- Optional password (AES-256), with the file names hidden too.
+- Reads the finished archive back to make sure that it is good, and can write a `.sha256` file next to it.
+- An archive is only put in its place when it is complete, so stopping never leaves half of one behind.
+
+**Everywhere**
+- Progress with speed and time left. On Android the work goes on in the background, with a notification.
+- Light and dark, like the system or as you like it.
+- Works with screen readers and with big letters. On the computer everything can be done with the keyboard.
+- No ads, no account, no internet: your files stay on your device.
 
 ### 🛟 How the rescue works
 
-A split 7-Zip archive keeps its list of files in the **last** part. As long as that part is
-present, Split 7z Studio can open the archive even when a middle part is missing: while
-7-Zip runs, it puts a temporary empty stand-in where the missing part should be (it uses no
-disk space and is removed afterwards). Every file that lies outside the missing part comes
-out whole; files that lie inside it come out broken and are listed for you. If the **last**
-part is the one missing, nothing can be extracted, and the app says so.
+A split 7-Zip archive keeps its list of files in the **last** part. As long as that part is present, Split 7z Studio can
+open the archive even when another part is missing: it shows 7-Zip an empty stand-in in its place. The stand-in needs no
+disk space, and your parts are never changed. Every file that lies outside the missing part comes out whole; files that
+lie inside of it come out broken and are listed for you. If the **last** part is missing, nothing can be extracted, and
+the app says so.
 
 ### 🔐 A note on passwords
 
@@ -82,18 +98,18 @@ Nothing else to install: 7-Zip is already inside.
 
 | System | Download | Then |
 |---|---|---|
-| **Android 7.0+** | [Split 7z Studio.apk](https://drive.google.com/file/d/1f2b9AzNPDwcVuIL2n3Hp6gR4zXKcnFRc/view?usp=sharing) ([mirror](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-android.apk)) | Open it and press **Install**. If Android asks, allow installing from your browser or Drive. |
-| **Ubuntu / Debian** | [Split7zStudio-linux.deb](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux.deb) | Double-click it and press **Install**. It appears in your app menu. |
-| **Windows** | [Split7zStudio-windows-x64.exe](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-windows-x64.exe) | Double-click it. If SmartScreen warns (the app is not signed), click **More info → Run anyway**. |
-| **Any Linux, no install** | [Split7zStudio-linux-x64](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux-x64) | `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64` |
+| **Android 7.0+ (64-bit)** | [Split 7z Studio.apk](https://drive.google.com/file/d/1f2b9AzNPDwcVuIL2n3Hp6gR4zXKcnFRc/view?usp=sharing) ([mirror](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-android.apk)) | Open it and press **Install**. If Android asks, allow installing from your browser or Drive. |
+| **Ubuntu 22.04+ / Debian 12+** | [Split7zStudio-linux.deb](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux.deb) | Double-click it and press **Install**. It appears in your app menu, and opens `.7z.001` files from the file manager. |
+| **Windows 10+ (64-bit)** | [Split7zStudio-windows-x64.exe](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-windows-x64.exe) | Double-click it. If SmartScreen warns (the app is not signed), click **More info → Run anyway**. |
+| **Any Linux from 2022 on, no install** | [Split7zStudio-linux-x64](https://github.com/atanucsejgec/split-7z-studio/releases/latest/download/Split7zStudio-linux-x64) | `chmod +x Split7zStudio-linux-x64 && ./Split7zStudio-linux-x64` |
 
-The Android app needs no file permission: you choose the files and the save folder yourself. New versions install over the old one.
+The Android app needs no permission for your files: you choose the files and the save folder yourself. New versions install over the old one.
 
 ---
 
 ## 🛠️ Build from Source
 
-You need Python 3.9 or newer, `PySide6-Essentials` and 7-Zip.
+You need Python 3.9 or newer, `PySide6-Essentials` and 7-Zip (best the newest one from [7-zip.org](https://www.7-zip.org)).
 
 ### Linux
 
@@ -119,7 +135,17 @@ python3 -m venv .venv
 
 ### Android
 
-Open the [`android/`](android/) folder in Android Studio, or run `./gradlew assembleDebug` in it (JDK 17 or 21).
+Open the [`android/`](android/) folder in Android Studio, or run `./gradlew assembleDebug` in it (JDK 17 or 21). More in
+its [README](android/README.md).
+
+### Tests
+
+They make real archives and need a 7-Zip on the `PATH` (`SEVENZIP=/path/to/7zz` for the Android ones):
+
+```bash
+.venv/bin/pip install pytest && .venv/bin/python -m pytest tests/     # the desktop app
+cd android && ./gradlew testDebugUnitTest                             # the engine of the Android app
+```
 
 ---
 
@@ -141,11 +167,12 @@ Open the [`android/`](android/) folder in Android Studio, or run `./gradlew asse
 flowchart LR
     A([Parts or a folder]) --> B[Check: parts, size, password]
     B -->|all fine| C[7-Zip extracts]
-    B -->|part missing or damaged| D[Rescue mode: stand-in part]
+    B -->|part missing or cut short| D[Rescue: an empty stand-in for it]
     D --> C
-    C --> E[(Your files)]
+    C --> E[(Your files, and which parts to download again)]
     F([Files to pack]) --> G[7-Zip: split and encrypt]
-    G --> H[(.7z.001, .002, ...)]
+    G --> H[Read back and check]
+    H --> I[(.7z.001, .002, ...)]
 ```
 
 ---
@@ -154,28 +181,32 @@ flowchart LR
 
 | Path | What it is |
 |------|------------|
-| `Split7zStudio.pyw` | The whole app — one file. |
+| `Split7zStudio.pyw` | The whole desktop app, in one file. |
 | `requirements.txt` | Python dependency (PySide6). |
 | `run.sh` / `run-windows.bat` | Run from source (sets up a venv first). |
-| `build-linux.sh` | Build the one-file Linux app with PyInstaller. |
-| `build-deb.sh`, `packaging/` | Package the Linux binary as a `.deb` installer. |
-| `.github/workflows/build.yml` | CI that builds the Windows `.exe`, Linux binary and `.deb` and attaches them to a Release. |
+| `build-linux.sh`, `build-deb.sh` | Build the one-file Linux app and its `.deb` installer in `dist/`. |
+| `packaging/` | What the installers need: icons, menu entry, licences, and the script that gets 7-Zip. |
+| `.github/workflows/` | Tests on every push; on a version tag they also build and publish the Windows and Linux apps. |
 | `android/` | The Android app (Kotlin, Jetpack Compose). |
-| `tests/` | Tests of the 7-Zip engine. |
-| `assets/`, `docs/` | README pictures. |
+| `tests/` | Tests of the desktop app, with real archives. |
+| `assets/`, `docs/` | Pictures for this README, and the text of the next release. |
 
 ---
 
 ## ❓ FAQ
 
 **Q: A part is missing. Can I still open the archive?**
-Often, yes. Turn on **Rescue mode**: every file outside the missing part is saved. If the **last** part is missing, nothing can be extracted.
+Often, yes. Extract it as usual: every file outside the missing part is saved, and the app tells you which parts to download again. If the **last** part is missing, nothing can be extracted.
+
+**Q: Some files came out damaged. Do I have to download everything again?**
+No. The app names the damaged part. Download only that one and extract again. If the files are packed together, any of several
+parts can be the damaged one: then the app says so. A checksum file (`.sfv`, `.md5`, `.sha1` or `.sha256`) next to the parts makes it certain.
 
 **Q: I forgot the password. Can the app recover it?**
 No. 7-Zip uses AES-256, and nobody can open it without the password.
 
 **Q: On Android, why can't I pick the whole Download folder?**
-Android doesn't let apps open all of it. Use **Pick the parts** and select every part instead.
+Android doesn't let apps open all of it. Use **Choose files** and select every part instead: hold one, then tap the others.
 
 ---
 
@@ -211,8 +242,8 @@ To run your changes:
 ./run.sh            # Linux (or: .venv/bin/python Split7zStudio.pyw)
 ```
 
-Please keep the one-file structure and the existing style, and test both the Extract and
-Create flows before opening a pull request.
+Please keep the one-file structure and the existing style, and run the tests before opening a
+pull request.
 
 <div align="center">
 
@@ -227,7 +258,9 @@ Create flows before opening a pull request.
 MIT — see [LICENSE](LICENSE). You are free to use, copy, modify and distribute this
 software, including for your own projects, as long as the copyright notice is kept.
 
-The apps include [7-Zip](https://www.7-zip.org), which is under the GNU LGPL with the unRAR restriction.
+The apps include [7-Zip](https://www.7-zip.org), which is under the GNU LGPL with the unRAR restriction. The Linux and
+Windows apps also include Qt for Python (PySide6), which is under the GNU LGPL. The licence texts are inside the apps,
+under **About**.
 
 ---
 

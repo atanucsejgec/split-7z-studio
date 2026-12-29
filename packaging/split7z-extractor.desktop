@@ -2,8 +2,10 @@
 Type=Application
 Name=Split 7z Studio
 Comment=Extract and create split 7-Zip archives (.7z.001, .7z.002, ...)
-Exec=split7z-studio %f
+Exec=split7z-studio %F
 Icon=split7z-studio
 Terminal=false
 Categories=Utility;Archiving;
+Keywords=7z;7-Zip;zip;archive;split;parts;rescue;extract;compress;
+MimeType=application/x-7z-compressed;application/zip;
 StartupWMClass=split7z-extractor

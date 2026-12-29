@@ -1,27 +1,23 @@
 #!/usr/bin/env bash
-# Build a single-file Linux app (Split7zStudio-linux-x64) with 7-Zip bundled
-# inside, so it needs nothing installed. Output lands in dist/.
-set -e
+# Build the app for Linux with 7-Zip inside, so it needs nothing installed: as one file
+# (dist/Split7zStudio-linux-x64) and as a folder for build-deb.sh (dist/split7z-studio).
+# It runs on this version of Linux and on newer ones, not on older ones; the released file is
+# built on Ubuntu 22.04 (see .github/workflows/build.yml).
+set -euo pipefail
 cd "$(dirname "$0")"
 
 # 1. a build virtual environment
 python3 -m venv .buildvenv
 .buildvenv/bin/pip install -q --upgrade pip
-.buildvenv/bin/pip install -q PySide6-Essentials pyinstaller
+.buildvenv/bin/pip install -q -r requirements.txt pyinstaller
 
-# 2. the official 7-Zip console binary to bundle
-if [ ! -f 7zz ]; then
-    curl -fsSL -o 7z.tar.xz https://www.7-zip.org/a/7z2301-linux-x64.tar.xz
-    tar -xf 7z.tar.xz 7zz
-    chmod +x 7zz
-    rm -f 7z.tar.xz
-fi
+# 2. the official 7-Zip program to put in
+packaging/get-7zip.sh linux
 
-# 3. build
-cp Split7zStudio.pyw Split7zStudio.py
-.buildvenv/bin/pyinstaller --noconfirm --clean --onefile --name Split7zStudio \
-    --add-binary "7zz:." --add-data "app_icon.png:." Split7zStudio.py
-mv -f dist/Split7zStudio dist/Split7zStudio-linux-x64
-rm -f Split7zStudio.py
+# 3. build, and see whether both start
+.buildvenv/bin/pyinstaller --noconfirm --clean --log-level WARN packaging/split7z-studio.spec
+export QT_QPA_PLATFORM=offscreen
+dist/Split7zStudio-linux-x64 --which-7z
+dist/split7z-studio/split7z-studio --which-7z
 echo
 echo "Built:  dist/Split7zStudio-linux-x64"
