@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The crates of the logo. The launcher cuts the icon to its own shape, so nothing important is near the edge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="432" android:viewportHeight="432">
+    <group android:pivotX="216" android:pivotY="216" android:scaleX="1.2" android:scaleY="1.2">
+        <!-- lid -->
+        <path android:fillColor="#FFFFFF" android:pathData="M140.2,156.2L215.8,126.2L244.3,137.6L169,167.8z M183.5,173.7L259.7,143.3L291.5,156.2L215.8,186.2z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M136.5,160L166.8,172V187H173.8L181.5,192.8V177.8L213.7,190.4V218.4L136.5,188.2z" />
+        <path android:fillColor="#DBE3F5" android:pathData="M217.7,190.4L294.8,160V188.2L217.7,218.4z" />
+        <!-- middle -->
+        <path android:fillColor="#FFFFFF" android:pathData="M129.3,198.3L146.5,191.7L152.2,193.9L136.5,200L213.7,231.2V262.5L129.3,229z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M302,198.3L284.9,191.7L279.2,193.9L294.8,200L217.7,231.2V262.5L302,229z" />
+        <path android:fillColor="#DBE3F5" android:pathData="M220.6,234L302,201.4V229L220.6,261.3z" />
+        <path android:strokeColor="#3F63C4" android:strokeWidth="3" android:pathData="M186.8,230.6L195.8,234.3L190,246 M198.2,239L205.2,241.9L198.8,248.8L206,251.8" />
+        <!-- bottom -->
+        <path android:fillColor="#FFFFFF" android:pathData="M136.5,243.3L150.2,237.8L156,240L142.7,245.3L213.7,274V304.5L136.5,273.7z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M294.8,243.3L281.1,237.8L275.3,240L288.6,245.3L217.7,274V304.5L294.8,273.7z" />
+        <path android:fillColor="#E1DEF5" android:pathData="M220.6,276.8L294.8,246.6V273.7L220.6,303.3z" />
+    </group>
+</vector>

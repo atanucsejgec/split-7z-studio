@@ -1,336 +1,274 @@
 package com.crontel.split7zstudio
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
-import android.os.StatFs
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.system.Os
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import java.io.EOFException
 import java.io.File
-import java.io.IOException
+import java.io.FileInputStream
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * The app needs no storage permission. The user picks files and folders with the
- * system file picker (Storage Access Framework), which hands us content URIs.
- *
- * The 7-Zip engine is a separate program that works on real file paths, so:
- *  - inputs are "staged" into the app's private work folder: a symlink when the
- *    picked file is directly readable (e.g. an archive this app created), else a copy;
- *  - outputs go straight to a real folder when we may write there (Download/Split7zStudio
- *    on Android 11+), else they are made in the work folder and then saved into the
- *    folder the user picked.
+/*
+ * The app needs no storage permission. Files and folders are picked with the system file picker,
+ * which hands over addresses (content URIs) in place of paths.
  */
 
-/** One file picked with the system picker. [dir] = its sub-folder inside a picked folder. */
-data class Doc(val uri: Uri, val name: String, val size: Long, val dir: String = "")
+/** A document that was picked or shared. */
+class DocSource(
+    private val cr: ContentResolver,
+    val uri: Uri,
+    override val name: String,
+    known: Long?,
+    override val modified: Long = 0,
+    /** Can it be deleted afterwards? */
+    val deletable: Boolean = false,
+) : Source {
+    override val size: Long by lazy { known ?: measure() }
 
-/** Where finished files go. */
-sealed class Out {
-    abstract val label: String
-    /** A real folder the engine can write into directly. */
-    data class Dir(val dir: File, override val label: String) : Out()
-    /** A folder picked with the system picker; files are saved into it after the engine runs. */
-    data class Tree(val uri: Uri, override val label: String) : Out()
+    override val file: File? by lazy {
+        // the length must be right: some phones show an empty file where this app may not look
+        runCatching { pathOf(uri)?.takeIf { it.isFile && it.length() == size && readable(it) } }.getOrNull()
+    }
+
+    private fun readable(file: File) = runCatching { FileInputStream(file).close() }.isSuccess
+
+    override fun open(at: Long): InputStream {
+        val input = runCatching { cr.openFileDescriptor(uri, "r") }.getOrNull()?.let { ParcelFileDescriptor.AutoCloseInputStream(it) }
+        if (input != null && (at == 0L || runCatching { input.channel.position(at) }.isSuccess)) return input
+        input?.close()
+        // what comes from the internet can only be read from its start
+        return (cr.openInputStream(uri) ?: throw FileNotFoundException(name)).apply { pass(at) }
+    }
+
+    private fun InputStream.pass(count: Long) {
+        val buf = ByteArray(1 shl 16)
+        var left = count
+        while (left > 0) left -= read(buf, 0, minOf(left, buf.size.toLong()).toInt()).also { if (it < 0) throw EOFException(name) }
+    }
+
+    /** Few apps leave the size out. Then the file has to be read once to know it. */
+    private fun measure(): Long {
+        runCatching { cr.openFileDescriptor(uri, "r")?.use { it.statSize } }.getOrNull()?.let { if (it >= 0) return it }
+        val buf = ByteArray(1 shl 18)
+        return runCatching { cr.openInputStream(uri)!!.use { i -> generateSequence { i.read(buf).takeIf { it >= 0 } }.sumOf { it.toLong() } } }.getOrDefault(0)
+    }
+
+    override fun delete() = runCatching { DocumentsContract.deleteDocument(cr, uri) }.getOrDefault(false)
 }
 
-class CancelledException : IOException("Cancelled")
+/** The path behind a document, if its address says it. */
+private fun pathOf(uri: Uri): File? {
+    val id = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
+    return pathOf(uri.authority, id)
+}
 
-private val NUMBERED = Regex("^(.+?)\\.(\\d+)$")
-private val SEVEN_Z_SIG = byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C)
-private const val SPARE_BYTES = 64L * 1024 * 1024
+private const val EXTERNAL = "com.android.externalstorage.documents"
+
+private fun pathOf(authority: String?, id: String): File? = when {
+    id.startsWith("raw:") -> File(id.removePrefix("raw:"))
+    authority != EXTERNAL || ':' !in id -> null
+    id.startsWith("primary:") -> File(Environment.getExternalStorageDirectory(), id.substringAfter(':'))
+    id.startsWith("home:") -> File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), id.substringAfter(':'))
+    else -> File("/storage/" + id.replaceFirst(':', '/'))
+}
+
+/** A folder that was picked with the system picker. */
+class TreeFolder(private val cr: ContentResolver, private val tree: Uri, private val doc: Uri, override val label: String) : Folder {
+    private class Child(val name: String, val uri: Uri, val folder: Boolean)
+
+    // asking for the list of files takes long: it is read once and then kept up to date
+    private var children: MutableList<Child>? = null
+
+    override val id: String get() = doc.toString()
+    override val path: File? get() = null
+    override val shared get() = true
+    private val stat by lazy {      // opened for reading, a folder tells how full its disk is
+        runCatching { cr.openFileDescriptor(doc, "r")!!.use { Os.fstatvfs(it.fileDescriptor) } }.getOrNull()
+    }
+    override val disk: Long get() = stat?.let { it.f_blocks * it.f_frsize } ?: 0
+    override fun free(): Long? = stat?.let { it.f_bavail * it.f_frsize }
+
+    private fun children(): MutableList<Child> = children ?: mutableListOf<Child>().also { list ->
+        cr.list(tree, DocumentsContract.getDocumentId(doc)) { id, name, folder, _, _, _ ->
+            list += Child(name, DocumentsContract.buildDocumentUriUsingTree(tree, id), folder)
+        }
+        children = list
+    }
+
+    private fun find(name: String) = children().firstOrNull { it.name == name } ?: children().firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    override fun names() = children().map { it.name }.toSet()
+    override fun isFolder(name: String) = find(name)?.folder == true
+    override fun inUse(name: String): Boolean {
+        val child = find(name) ?: return false
+        return !child.folder || TreeFolder(cr, tree, child.uri, name).names().isNotEmpty()
+    }
+
+    override fun open(name: String): Folder {
+        find(name)?.let { if (it.folder) return TreeFolder(cr, tree, it.uri, it.name) }
+        return TreeFolder(cr, tree, make(name, Document.MIME_TYPE_DIR), name).also { it.children = mutableListOf() }
+    }
+
+    private fun make(name: String, type: String): Uri {
+        val list = children()
+        val uri = try { DocumentsContract.createDocument(cr, doc, type, name) } catch (e: Exception) {
+            throw Failed("$name could not be saved: ${reason(e.message.orEmpty()).replaceFirstChar { it.lowercase() }}")
+        } ?: throw Failed("$name could not be saved")
+        list += Child(name, uri, type == Document.MIME_TYPE_DIR)
+        return uri
+    }
+
+    // this type is the only one that never adds an ending to the name
+    override fun create(name: String): OutputStream =
+        cr.openOutputStream(make(name, "application/octet-stream")) ?: throw Failed("$name could not be saved")
+
+    override fun delete(name: String) {
+        val child = children().firstOrNull { it.name == name } ?: return
+        if (runCatching { DocumentsContract.deleteDocument(cr, child.uri) }.getOrDefault(false)) children() -= child
+    }
+}
+
+/** Lists what is in one folder of a picked tree. */
+private fun ContentResolver.list(tree: Uri, folder: String, each: (id: String, name: String, isFolder: Boolean, size: Long?, changed: Long, flags: Int) -> Unit) {
+    val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE,
+        Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS)
+    query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder), columns, null, null, null)?.use { c ->
+        while (c.moveToNext())
+            each(c.getString(0), c.getString(1) ?: continue, c.getString(2) == Document.MIME_TYPE_DIR, if (c.isNull(3)) null else c.getLong(3), c.getLong(4), c.getInt(5))
+    } ?: throw Failed("This folder could not be opened")
+}
 
 object Storage {
     private const val PREFS = "storage"
-    private const val KEY_TREE = "out_tree"
+    private const val TREE = "out_tree"
+    private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
-    /* ---------------- work folder ---------------- */
+    /** The app's own folder for work in progress. Unlike the shared storage it can hold links, and no backup takes it along. */
+    fun work(ctx: Context) = File(ctx.noBackupFilesDir, "work")
 
-    // Internal app storage: unlike shared storage it allows symlinks, and it is not backed up.
-    private fun workRoot(ctx: Context): File = File(ctx.noBackupFilesDir, "work")
+    fun link(target: File, at: File): Boolean =
+        runCatching { Os.symlink(target.absolutePath, at.absolutePath); at.canRead() }.getOrDefault(false)
 
-    /** A fresh, empty sub-folder of the work folder. */
-    fun work(ctx: Context, sub: String): File =
-        File(workRoot(ctx), sub).apply { deleteRecursively(); mkdirs() }
+    /* ---------------- where results go ---------------- */
 
-    fun clearWork(ctx: Context) { workRoot(ctx).deleteRecursively() }
-
-    private fun freeBytes(dir: File): Long =
-        runCatching { StatFs(dir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
-
-    private fun needSpace(dir: File, bytes: Long) {
-        val free = freeBytes(dir)
-        if (bytes + SPARE_BYTES > free)
-            throw IOException("Not enough free storage: needs ${humanSize(bytes)}, ${humanSize(free)} free")
+    /** The folder that was picked last, else Download/Split7zStudio. null = it has to be picked (up to Android 10). */
+    fun out(ctx: Context): Folder? {
+        val tree = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE, null)?.let(Uri::parse)
+        val ours = tree != null && ctx.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
+        if (ours) picked(ctx, tree)?.let { return it }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Split7zStudio")
+        return if (writable(dir)) PathFolder(dir, "Download/Split7zStudio", shared = true) else null
     }
 
-    /* ---------------- output folder ---------------- */
-
-    /** The output folder: the one the user picked last, else Download/Split7zStudio if writable. */
-    fun initialOut(ctx: Context): Out? = savedOut(ctx) ?: defaultOut()
-
-    private fun defaultOut(): Out? {
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "Split7zStudio")
-        return if (writable(dir)) Out.Dir(dir, "Download/Split7zStudio") else null
+    /** Uses a picked folder from now on, also after a restart. */
+    fun keep(ctx: Context, tree: Uri): Folder? {
+        runCatching { ctx.contentResolver.takePersistableUriPermission(tree, READ_WRITE) }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(TREE, tree.toString()) }
+        return picked(ctx, tree)
     }
 
-    private fun savedOut(ctx: Context): Out? {
-        val s = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TREE, null) ?: return null
-        val uri = Uri.parse(s)
-        val granted = ctx.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
-        return if (granted) treeOut(uri) else null
+    /** Lets go of the folders that were picked before, but not of the one for results. */
+    fun forget(ctx: Context) {
+        val keep = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE, null)
+        for (p in ctx.contentResolver.persistedUriPermissions) if (p.uri.toString() != keep)
+            runCatching {
+                ctx.contentResolver.releasePersistableUriPermission(p.uri,
+                    (if (p.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or (if (p.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0))
+            }
     }
 
-    /** Keep access to a folder the user picked, and make it the output folder from now on. */
-    fun rememberOut(ctx: Context, tree: Uri): Out {
+    /** null = the folder is gone. */
+    private fun picked(ctx: Context, tree: Uri): Folder? {
         val cr = ctx.contentResolver
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        runCatching { cr.takePersistableUriPermission(tree, flags) }
-        cr.persistedUriPermissions.filter { it.uri != tree }
-            .forEach { runCatching { cr.releasePersistableUriPermission(it.uri, flags) } }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TREE, tree.toString()).apply()
-        return treeOut(tree)
-    }
-
-    private fun treeOut(tree: Uri): Out {
         val id = DocumentsContract.getTreeDocumentId(tree)
-        val label = id.substringAfter(':').ifEmpty { "Internal storage" }
-        val raw = rawFile(tree.authority, id)
-        return if (raw != null && writable(raw)) Out.Dir(raw, label) else Out.Tree(tree, label)
+        val doc = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+        val name = treeName(ctx, tree) ?: return null
+        val path = pathOf(tree.authority, id)
+        val label = if (tree.authority == EXTERNAL) id.substringAfter(':').ifEmpty { name } else name
+        return if (path != null && path.isDirectory && writable(path)) PathFolder(path, label, shared = true) else TreeFolder(cr, tree, doc, label)
     }
 
+    /** May 7-Zip write here by itself? Only trying it out tells. */
     private fun writable(dir: File): Boolean = runCatching {
         dir.mkdirs()
         val probe = File(dir, ".write-test-${System.nanoTime()}")
         probe.createNewFile().also { probe.delete() }
     }.getOrDefault(false)
 
-    /** "<name>.7z" in [dir], or "<name> (2).7z" … if that (or its split parts) already exists. */
-    fun freshArchive(dir: File, name: String): File {
-        fun taken(f: File) = f.exists() || File(f.path + ".001").exists()
-        var f = File(dir, "$name.7z"); var n = 2
-        while (taken(f)) f = File(dir, "$name (${n++}).7z")
-        return f
+    /** Clears what a job that was cut off left behind. */
+    fun clean(ctx: Context, out: Folder?) {
+        wipe(work(ctx))
+        out?.path?.listFiles()?.filter { it.name.startsWith(UNFINISHED) }?.forEach(::wipe)
     }
 
-    /* ---------------- reading picked documents ---------------- */
+    /* ---------------- what was picked ---------------- */
 
-    /** The real file behind a document, if this app may read it directly. */
-    private fun rawFile(authority: String?, docId: String): File? {
-        val path = when {
-            docId.startsWith("raw:") -> docId.removePrefix("raw:")
-            authority != "com.android.externalstorage.documents" -> return null
-            docId.startsWith("primary:") ->
-                Environment.getExternalStorageDirectory().path + "/" + docId.removePrefix("primary:")
-            ':' in docId -> "/storage/" + docId.substringBefore(':') + "/" + docId.substringAfter(':')
-            else -> return null
-        }
-        return File(path.trimEnd('/'))
-    }
-
-    private fun readable(doc: Doc): File? = runCatching {
-        rawFile(doc.uri.authority, DocumentsContract.getDocumentId(doc.uri))
-            ?.takeIf { it.isFile && it.canRead() && it.length() == doc.size }
+    fun treeName(ctx: Context, tree: Uri): String? = runCatching {
+        val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        ctx.contentResolver.query(doc, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
     }.getOrNull()
 
-    /** Name and size of documents picked with ACTION_OPEN_DOCUMENT. */
-    fun describe(ctx: Context, uris: List<Uri>): List<Doc> = uris.mapNotNull { uri ->
-        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-            null, null, null)?.use { c ->
-            if (!c.moveToFirst()) null
-            else Doc(uri, c.getString(0) ?: uri.lastPathSegment ?: "file",
-                if (c.isNull(1)) 0L else c.getLong(1))
-        }
+    /** Holds on to a folder that was picked to read from, until [forget]. */
+    fun hold(ctx: Context, tree: Uri) {
+        runCatching { ctx.contentResolver.takePersistableUriPermission(tree, READ_WRITE) }
+            .recoverCatching { ctx.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
-    fun treeName(ctx: Context, tree: Uri): String {
-        val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        return runCatching {
-            ctx.contentResolver.query(doc, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null }
-        }.getOrNull() ?: "folder"
-    }
-
-    /** Walk a picked folder: [onDir] for each sub-folder (relative path), [onFile] for each file. */
-    private fun walk(ctx: Context, tree: Uri, depth: Int, onDir: (String) -> Unit, onFile: (Doc) -> Unit) {
-        val cols = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-            Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
-        fun visit(parentId: String, rel: String, level: Int) {
-            val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-            ctx.contentResolver.query(kids, cols, null, null, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getString(0); val name = c.getString(1) ?: continue
-                    val path = if (rel.isEmpty()) name else "$rel/$name"
-                    if (c.getString(2) == Document.MIME_TYPE_DIR) {
-                        if (name.startsWith(".") || level >= depth) continue
-                        onDir(path); visit(id, path, level + 1)
-                    } else onFile(Doc(DocumentsContract.buildDocumentUriUsingTree(tree, id), name,
-                        if (c.isNull(3)) 0L else c.getLong(3), rel))
-                }
+    /** Files that were picked one by one, or shared by another app. */
+    fun files(ctx: Context, uris: List<Uri>): List<DocSource> = uris.distinct().map { uri ->
+        val cr = ctx.contentResolver
+        val isDoc = runCatching { DocumentsContract.isDocumentUri(ctx, uri) }.getOrDefault(false)
+        fun look(vararg columns: String): DocSource? = runCatching {
+            cr.query(uri, columns, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) null else DocSource(cr, uri, c.getString(0) ?: return@use null, if (c.isNull(1)) null else c.getLong(1),
+                    if (c.columnCount > 2) c.getLong(2) else 0, c.columnCount > 3 && c.getInt(3) and Document.FLAG_SUPPORTS_DELETE != 0)
             }
+        }.getOrNull()
+        val found = if (isDoc) look(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS) else null
+        found ?: look(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+            ?: DocSource(cr, uri, uri.lastPathSegment?.substringAfterLast('/')?.ifEmpty { null } ?: "file", null)
+    }
+
+    /** What is in a picked folder: every file with its path in there, and every sub-folder. Hidden folders are left out if [depth] is given. */
+    fun walk(ctx: Context, tree: Uri, depth: Int = Int.MAX_VALUE, stop: () -> Boolean, onFile: (Int) -> Unit = {}): Pair<List<Pair<String, DocSource>>, List<String>> {
+        val files = mutableListOf<Pair<String, DocSource>>()
+        val folders = mutableListOf<String>()
+        fun visit(folder: String, path: String, level: Int) {
+            val below = mutableListOf<Pair<String, String>>()
+            if (stop()) throw Stopped()
+            ctx.contentResolver.list(tree, folder) { id, name, isFolder, size, changed, flags ->
+                val at = if (path.isEmpty()) name else "$path/$name"
+                if (!isFolder) files += at to DocSource(ctx.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, id), name, size, changed,
+                    flags and Document.FLAG_SUPPORTS_DELETE != 0)
+                else if (level < depth && (depth == Int.MAX_VALUE || !name.startsWith("."))) { folders += at; below += id to at }
+            }
+            onFile(files.size)
+            for ((id, at) in below) visit(id, at, level + 1)
         }
         visit(DocumentsContract.getTreeDocumentId(tree), "", 0)
+        return files to folders
     }
 
-    fun listTree(ctx: Context, tree: Uri, depth: Int = 3): List<Doc> =
-        mutableListOf<Doc>().also { list -> walk(ctx, tree, depth, {}, { list.add(it) }) }
-
-    private fun isSevenZ(ctx: Context, uri: Uri): Boolean = runCatching {
-        ctx.contentResolver.openInputStream(uri)!!.use { s ->
-            val b = ByteArray(6); s.readNBytesCompat(b) == 6 && b.contentEquals(SEVEN_Z_SIG)
+    /** An address that a file manager can open: it shows this folder. */
+    fun viewable(folder: Folder): Uri? {
+        val root = Environment.getExternalStorageDirectory().path + "/"
+        val path = folder.path?.path
+        return when {
+            path == null -> folder.id.toUri()
+            path.startsWith(root) -> DocumentsContract.buildDocumentUri(EXTERNAL, "primary:" + path.removePrefix(root))
+            path.startsWith("/storage/") -> DocumentsContract.buildDocumentUri(EXTERNAL, path.removePrefix("/storage/").replaceFirst('/', ':'))
+            else -> null
         }
-    }.getOrDefault(false)
-
-    /**
-     * Stage every split 7z archive among [docs] into [stage] (one sub-folder per source
-     * folder) so the engine can open it. Returns staged first-part path → source URIs,
-     * so the parts can be deleted after a successful extract.
-     */
-    fun stageArchives(
-        ctx: Context, docs: List<Doc>, stage: File, stop: AtomicBoolean,
-        onProgress: (String, Int) -> Unit,
-    ): Map<String, List<Uri>> {
-        val groups = docs.distinctBy { it.dir + "/" + it.name }
-            .mapNotNull { d -> NUMBERED.find(d.name)?.let { Triple(d, it.groupValues[1], it.groupValues[2].toInt()) } }
-            .groupBy { (d, base, _) -> d.dir + "/" + base }
-            .values.filter { parts -> parts.any { it.third == 1 && isSevenZ(ctx, it.first.uri) } }
-        if (groups.isEmpty()) return emptyMap()
-
-        val plan = groups.mapIndexed { i, parts ->
-            File(stage, "g$i").also { it.mkdirs() } to parts.map { it.first to readable(it.first) }
-        }
-        // link what is readable in place; anything that cannot be linked is copied
-        for ((dir, parts) in plan) for ((doc, raw) in parts)
-            if (raw != null && !link(raw, File(dir, doc.name))) File(dir, doc.name).delete()
-        val toCopy = plan.flatMap { (dir, parts) ->
-            parts.map { it.first to File(dir, it.first.name) }.filter { !it.second.exists() }
-        }
-        val total = toCopy.sumOf { it.first.size }
-        needSpace(stage, total)
-
-        var done = 0L
-        for ((doc, dest) in toCopy) {
-            if (stop.get()) throw CancelledException()
-            copyIn(ctx, doc.uri, dest, stop) { n -> done += n; onProgress(doc.name, pct(done, total)) }
-        }
-        val map = mutableMapOf<String, List<Uri>>()
-        for ((dir, parts) in plan) {
-            val first = parts.first { NUMBERED.find(it.first.name)!!.groupValues[2].toInt() == 1 }.first
-            map[File(dir, first.name).absolutePath] = parts.map { it.first.uri }
-        }
-        return map
-    }
-
-    /**
-     * Make picked files and/or a picked folder available to the engine as real paths.
-     * Files readable in place are used as they are; the rest are copied into [stage].
-     */
-    fun stageSources(
-        ctx: Context, files: List<Doc>, tree: Uri?, stage: File, stop: AtomicBoolean,
-        onProgress: (String, Int) -> Unit,
-    ): List<File> {
-        val out = mutableListOf<File>()
-        val toCopy = mutableListOf<Pair<Doc, File>>()
-        val names = mutableSetOf<String>()
-        fun unique(name: String): String {
-            val stem = name.substringBeforeLast('.')
-            val ext = if ('.' in name) "." + name.substringAfterLast('.') else ""
-            var n = name; var i = 2
-            while (!names.add(n.lowercase())) n = "$stem (${i++})$ext"
-            return n
-        }
-        for (d in files) {
-            val raw = readable(d)
-            if (raw != null && names.add(raw.name.lowercase())) out.add(raw)
-            else File(stage, unique(d.name)).also { out.add(it); toCopy.add(d to it) }
-        }
-        if (tree != null) {
-            val root = File(stage, unique(treeName(ctx, tree))).also { it.mkdirs(); out.add(it) }
-            walk(ctx, tree, Int.MAX_VALUE, { File(root, it).mkdirs() },
-                { d -> toCopy.add(d to File(root, if (d.dir.isEmpty()) d.name else d.dir + "/" + d.name)) })
-        }
-        val total = toCopy.sumOf { it.first.size }
-        needSpace(stage, total)
-        var done = 0L
-        for ((d, dest) in toCopy) {
-            if (stop.get()) throw CancelledException()
-            dest.parentFile?.mkdirs()
-            copyIn(ctx, d.uri, dest, stop) { n -> done += n; onProgress(d.name, pct(done, total)) }
-        }
-        return out
-    }
-
-    private fun link(target: File, at: File): Boolean =
-        runCatching { Os.symlink(target.absolutePath, at.absolutePath); at.canRead() }.getOrDefault(false)
-
-    private fun copyIn(ctx: Context, uri: Uri, dest: File, stop: AtomicBoolean, onBytes: (Long) -> Unit) {
-        val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("Cannot read ${dest.name}")
-        input.use { i -> dest.outputStream().use { o -> pump(i, o, stop, onBytes) } }
-    }
-
-    /* ---------------- saving into a picked folder ---------------- */
-
-    /** Move [src] (a file or a whole folder) into the picked folder [tree]. */
-    fun export(ctx: Context, src: File, tree: Uri, stop: AtomicBoolean, onProgress: (String, Int) -> Unit) {
-        val total = src.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        var done = 0L
-        val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        fun put(f: File, parent: Uri) {
-            if (stop.get()) throw CancelledException()
-            val cr = ctx.contentResolver
-            if (f.isDirectory) {
-                val dir = childDir(ctx, tree, parent, f.name)
-                    ?: DocumentsContract.createDocument(cr, parent, Document.MIME_TYPE_DIR, f.name)
-                    ?: throw IOException("Cannot make folder ${f.name}")
-                f.listFiles()?.sortedBy { it.name }?.forEach { put(it, dir) }
-                f.delete()
-            } else {
-                val doc = DocumentsContract.createDocument(cr, parent, "application/octet-stream", f.name)
-                    ?: throw IOException("Cannot save ${f.name}")
-                val o = cr.openOutputStream(doc) ?: throw IOException("Cannot save ${f.name}")
-                f.inputStream().use { i -> o.use { pump(i, it, stop) { n -> done += n; onProgress(f.name, pct(done, total)) } } }
-                f.delete()
-            }
-        }
-        put(src, root)
-    }
-
-    private fun childDir(ctx: Context, tree: Uri, parent: Uri, name: String): Uri? {
-        val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(parent))
-        return ctx.contentResolver.query(kids, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-            Document.COLUMN_MIME_TYPE), null, null, null)?.use { c ->
-            while (c.moveToNext())
-                if (c.getString(1) == name && c.getString(2) == Document.MIME_TYPE_DIR)
-                    return@use DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
-            null
-        }
-    }
-
-    fun delete(ctx: Context, uri: Uri): Boolean =
-        runCatching { DocumentsContract.deleteDocument(ctx.contentResolver, uri) }.getOrDefault(false)
-
-    /* ---------------- helpers ---------------- */
-
-    private fun pct(done: Long, total: Long) = if (total <= 0) 100 else (done * 100 / total).toInt().coerceIn(0, 100)
-
-    private fun pump(i: InputStream, o: OutputStream, stop: AtomicBoolean, onBytes: (Long) -> Unit) {
-        val buf = ByteArray(1 shl 20)
-        while (true) {
-            if (stop.get()) throw CancelledException()
-            val n = i.read(buf); if (n < 0) break
-            o.write(buf, 0, n); onBytes(n.toLong())
-        }
-    }
-
-    private fun InputStream.readNBytesCompat(b: ByteArray): Int {
-        var got = 0
-        while (got < b.size) { val n = read(b, got, b.size - got); if (n < 0) break; got += n }
-        return got
     }
 }

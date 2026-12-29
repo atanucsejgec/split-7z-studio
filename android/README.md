@@ -1,54 +1,65 @@
-# Split 7z Studio — Android
+# Split 7z Studio for Android
 
-The Android version of Split 7z Studio, with **full parity**: it both **extracts**
-split 7-Zip archives (including rescue of ones with a missing part) and **creates**
-encrypted, split archives — the same as the desktop app.
+The Android version of Split 7z Studio. It can do the same as the desktop app: extract split 7-Zip archives, rescue what
+is left when a part is missing, and create encrypted, split archives.
 
-Built with **Kotlin + Jetpack Compose**. The engine is the **real 7-Zip CLI**
-cross-compiled for Android and bundled inside the app, so it handles split volumes,
-AES-256 and header encryption natively — not a limited pure-Java reimplementation.
+It is made with **Kotlin and Jetpack Compose**. The work is done by the **real 7-Zip program**, built for Android and
+shipped inside the app, so split volumes, AES-256 and hidden file names work as they do on a computer.
 
 ![Home](../assets/android-home.png)
 
 ## How it works
 
-- `app/src/main/jniLibs/<abi>/lib7zz.so` is the real `7zz` binary, cross-compiled
-  with the NDK for `arm64-v8a` and `x86_64`. Shipping it as `lib*.so` makes Android
-  extract it to the app's native-library dir, the one place a packaged binary may be
-  executed. The app runs it with `ProcessBuilder`, exactly like the desktop app runs
-  `7z`. See `SevenZip.kt`.
-- The app asks for **All files access** so the native engine can work directly on
-  your archives in Downloads and other folders (no slow copy into a sandbox). A small
-  built-in file browser lets you pick a folder, a `.001` part, or items to pack.
+- `app/src/main/jniLibs/<abi>/lib7zz.so` is the `7zz` program, built with the NDK for `arm64-v8a` and `x86_64`. As a
+  `lib*.so` file, Android puts it into the app's folder for native code, the only place from which an app may run a
+  program. The app starts it with `ProcessBuilder` and types the password in, so no other app can read it.
+- The app asks for **no permission for your files**. You choose files and folders with Android's own picker, or send them
+  from another app with *Open with* or *Share*. 7-Zip needs real files, so the app gives it stand-ins of the parts
+  (`Stage.kt`): only the bytes that 7-Zip will read are copied, and nothing at all if the parts can be read in place.
+- Files are written straight to `Download/Split7zStudio` where Android allows it. For any other folder they are unpacked in
+  the app's own storage and handed over one by one, so the space is needed only once.
+- A foreground service keeps the work going while the app is in the background. The notification shows the progress and has
+  a Stop button. That is what the four permissions in the manifest are for; there is none for the internet.
 
 ## Build
 
 ```bash
-# 1. Build the native 7-Zip engine for Android (once, or when bumping 7-Zip):
-ANDROID_NDK="$HOME/Android/Sdk/ndk/<version>" ./build-7z-ndk.sh
-
-# 2. Build the app:
-./gradlew assembleDebug
-# -> app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug          # -> app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Requirements: Android SDK (compileSdk 36), an NDK (r25+), JDK 17+. The prebuilt
-`lib7zz.so` files are committed, so step 1 is only needed to rebuild them.
+You need the Android SDK (platform 37) and JDK 17 or newer. The `lib7zz.so` files are in the repository. To build them
+again, or for a newer 7-Zip, you also need an NDK (r25 or newer):
 
-- **minSdk** 24 (Android 7.0) · **targetSdk** 34 · ABIs: arm64-v8a, x86_64
+```bash
+ANDROID_NDK="$HOME/Android/Sdk/ndk/<version>" ./build-7z-ndk.sh
+```
+
+minSdk 24 (Android 7.0), targetSdk 36, for arm64-v8a and x86_64.
+
+## Tests
+
+The tests make real archives and run the engine of the app on them, on your computer. They need a 7-Zip for it, on the
+`PATH` or named with `SEVENZIP` (`../packaging/get-7zip.sh linux` gets one):
+
+```bash
+SEVENZIP="$PWD/../7zz" ./gradlew testDebugUnitTest
+```
 
 ## Layout
 
-| Path | What it is |
+All of it is in `app/src/main/java/com/crontel/split7zstudio/`. The first group knows nothing about Android, so it can be
+tested on a computer.
+
+| File | What it is |
 |------|------------|
-| `app/src/main/java/.../SevenZip.kt` | Runs the bundled 7-Zip: list, extract (+rescue), pack. |
-| `app/src/main/java/.../Screens.kt`  | Compose UI: Home, Extract flow, Create flow. |
-| `app/src/main/java/.../Storage.kt`  | All-files permission + the file browser. |
-| `app/src/main/java/.../Theme.kt`    | Dark theme and the cyan→violet accents. |
-| `app/src/main/jniLibs/*/lib7zz.so`  | The native 7-Zip engine, per ABI. |
-| `build-7z-ndk.sh` | Cross-compiles 7-Zip for Android with the NDK. |
-
-## A note on passwords
-
-7-Zip encrypts with AES-256. If you forget the password there is **no way to recover
-it** — not by this app or any other. Keep created passwords somewhere safe.
+| `Archives.kt` | Finds archives and their parts; works out which files a missing part takes with it |
+| `Stage.kt` | Gives 7-Zip the parts as files, with empty stand-ins for the missing ones |
+| `SevenZip.kt` | Runs 7-Zip and understands what it prints |
+| `Folder.kt` | Where the results go: a real folder, or one that only Android can write to |
+| `Jobs.kt` | Extracting, testing and packing, from the first check to the last file |
+| `Pieces.kt` | What the strip of parts shows |
+| `Storage.kt` | Files and folders as Android hands them out |
+| `Studio.kt` | What the app is doing and what the user has chosen |
+| `Keeper.kt` | The foreground service and its notifications |
+| `HomeScreen.kt`, `ExtractScreens.kt`, `CreateScreens.kt` | The pages |
+| `Widgets.kt`, `Strip.kt`, `Icons.kt`, `Theme.kt` | What the pages are made of |

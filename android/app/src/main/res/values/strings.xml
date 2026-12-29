@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Split 7z Studio</string>
+
+    <!-- counting -->
+    <plurals name="parts"><item quantity="one">%,d part</item><item quantity="other">%,d parts</item></plurals>
+    <plurals name="files"><item quantity="one">%,d file</item><item quantity="other">%,d files</item></plurals>
+    <plurals name="archives"><item quantity="one">%,d archive</item><item quantity="other">%,d archives</item></plurals>
+    <string name="percent">%d%%</string>
+    <string name="of">%1$d of %2$d</string>
+
+    <!-- used everywhere -->
+    <string name="back">Back</string>
+    <string name="stop">Stop</string>
+    <string name="stopping">Stopping</string>
+    <string name="change">Change</string>
+    <string name="choose">Choose</string>
+    <string name="choose_files">Choose files</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="add_files">Add files</string>
+    <string name="add_folder">Add a folder</string>
+    <string name="no_picker">This phone has no app for choosing files</string>
+    <string name="wait">Wait until the running job is done, or stop it</string>
+    <string name="save_to">Save to</string>
+    <string name="save_to_none">No folder chosen yet</string>
+    <string name="folder_gone">The folder for the results is not there any more. Choose another one</string>
+    <string name="show_password">Show the password</string>
+    <string name="hide_password">Hide the password</string>
+    <string name="open_folder">Open the folder</string>
+    <string name="no_viewer">This phone has no app that can show the folder. The files are in %s</string>
+    <string name="done">Done</string>
+
+    <!-- home -->
+    <string name="extract">Extract</string>
+    <string name="extract_sub">Joins the parts of a 7z or zip archive and gets the files out, even if a part is missing</string>
+    <string name="create">Create</string>
+    <string name="create_sub">Packs files and folders into one archive, in parts of any size</string>
+    <string name="about">About this app</string>
+    <string name="show">Show</string>
+
+    <!-- parts -->
+    <string name="part_missing">%s is missing</string>
+    <string name="part_short">%s is cut short</string>
+    <string name="part_damaged">%s is damaged</string>
+    <string name="part_doubtful">%s is perhaps damaged</string>
+
+    <!-- the archives that were found -->
+    <plurals name="archives_found"><item quantity="one">%,d archive found</item><item quantity="other">%,d archives found</item></plurals>
+    <string name="looking">Looking for archives</string>
+    <plurals name="files_seen"><item quantity="one">%,d file seen</item><item quantity="other">%,d files seen</item></plurals>
+    <string name="none_title">No archive found there</string>
+    <string name="none_sub">Choose the folder that holds the .001 or .7z file. Android does not let apps open the Download folder as a whole: choose the files in it instead, all the parts together.</string>
+    <string name="trouble_title">That did not work</string>
+    <string name="look_again">Look again</string>
+    <string name="ready">Ready</string>
+    <string name="needs_password">Needs a password</string>
+    <string name="not_possible">Can\'t be extracted</string>
+    <plurals name="parts_missing"><item quantity="one">%,d part missing</item><item quantity="other">%,d parts missing</item></plurals>
+    <plurals name="parts_short"><item quantity="one">%,d part cut short</item><item quantity="other">%,d parts cut short</item></plurals>
+    <plurals name="parts_wrong"><item quantity="one">%,d part missing or cut short</item><item quantity="other">%,d parts missing or cut short</item></plurals>
+    <string name="missing_list">Missing: %s</string>
+    <string name="short_list">Cut short: %s</string>
+    <string name="and_more">%1$s and %2$,d more</string>
+    <string name="can_save">%1$,d of %2$s can still be saved whole</string>
+    <string name="can_save_least">At least %1$,d of %2$s can still be saved whole</string>
+    <string name="can_save_unknown">The files in the other parts can still be saved</string>
+    <string name="unpacked">%1$s, %2$s unpacked</string>
+    <string name="in_parts">%1$s, %2$s</string>
+    <string name="packed">%s packed</string>
+    <string name="some_of">%1$,d of %2$s</string>
+    <string name="in_folder">in %s</string>
+    <string name="copy_names">Copy names</string>
+    <string name="copied">Copied</string>
+    <string name="password_wrong">This password is wrong</string>
+    <string name="password_for">Password for %s</string>
+    <plurals name="password_for_many"><item quantity="one">Password for %,d archive</item><item quantity="other">Password for %,d archives</item></plurals>
+    <string name="folder_exists">There is a folder with this name already</string>
+    <string name="folders_exist">There are folders with these names already</string>
+    <string name="existing_new">Make a new one next to it</string>
+    <string name="existing_replace">Replace files with the same name</string>
+    <string name="existing_skip">Keep them and add what is missing</string>
+    <string name="delete_parts">Delete the parts afterwards</string>
+    <plurals name="delete_archives"><item quantity="one">Delete the archive afterwards</item><item quantity="other">Delete the archives afterwards</item></plurals>
+    <string name="delete_parts_sub">Only if every file came out without errors</string>
+    <string name="no_room">%1$s needed, but only %2$s free</string>
+    <string name="test_only">Test only</string>
+    <string name="extract_files">Extract %s</string>
+    <string name="nothing_chosen">Tick an archive to extract it</string>
+    <string name="choose_target">Choose where to save</string>
+
+    <!-- choosing files -->
+    <string name="search">Search</string>
+    <string name="clear">Clear</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <string name="use_files">Use %1$s, %2$s</string>
+    <string name="use_none">No file selected</string>
+    <string name="no_match">No file has “%s” in its name</string>
+
+    <!-- working -->
+    <string name="extracting">Extracting</string>
+    <string name="testing">Testing</string>
+    <string name="packing">Packing</string>
+    <string name="extracting_name">Extracting %s</string>
+    <string name="testing_name">Testing %s</string>
+    <string name="packing_name">Packing %s</string>
+    <string name="starting">Starting</string>
+    <string name="leave">You can leave the app or turn off the screen. It goes on in the background.</string>
+    <string name="notify_ask">Show the progress in a notification too?</string>
+    <string name="allow">Allow</string>
+    <string name="channel_running">Running jobs</string>
+    <string name="channel_done">Finished jobs</string>
+    <string name="paused">Paused by Android</string>
+    <string name="paused_text">Open the app to go on</string>
+
+    <!-- what came out -->
+    <plurals name="extracted_title"><item quantity="one">%,d archive extracted</item><item quantity="other">%,d archives extracted</item></plurals>
+    <plurals name="tested_title"><item quantity="one">%,d archive without errors</item><item quantity="other">%,d archives without errors</item></plurals>
+    <string name="all_fine">%s, all without errors</string>
+    <string name="only_test">This was only a test. Nothing was saved</string>
+    <string name="damaged_title">Some files are damaged</string>
+    <string name="problems_title">Finished with problems</string>
+    <string name="failed_title">That did not work</string>
+    <string name="stopped_title">Stopped</string>
+    <string name="stopped_sub">Files that were already extracted are kept</string>
+    <string name="stopped_none">Nothing was saved</string>
+    <string name="sum_extracted">%,d extracted</string>
+    <string name="sum_tested">%,d without errors</string>
+    <string name="sum_partly">%,d partly</string>
+    <string name="sum_failed">%,d failed</string>
+    <string name="download_parts">Download the parts named below again to get every file</string>
+    <string name="download_part">Download the damaged part again to get every file</string>
+    <string name="download_archive">Download the damaged archive again to get every file</string>
+    <string name="outcome_ok">Extracted</string>
+    <string name="outcome_tested">No errors</string>
+    <string name="outcome_partly">%1$,d of %2$s saved whole</string>
+    <string name="outcome_partly_test">%1$,d of %2$s without errors</string>
+    <string name="outcome_skipped">Skipped</string>
+    <string name="outcome_failed">Failed</string>
+    <string name="damaged_list">Damaged: %s</string>
+    <string name="damaged_report">The whole list is in %s</string>
+    <string name="download_again">Download again: %s</string>
+    <string name="probably_damaged">Probably damaged: %s. Download that one again first</string>
+    <string name="one_is_damaged">One of these parts is damaged: %s</string>
+    <string name="parts_deleted">The parts were deleted</string>
+    <string name="archive_deleted">The archive was deleted</string>
+    <plurals name="links_lost"><item quantity="one">%,d link was left out: there is no file in the archive behind it</item><item quantity="other">%,d links were left out: there are no files in the archive behind them</item></plurals>
+    <string name="saved_in">Saved in %s</string>
+    <string name="try_again">Try again</string>
+
+    <!-- a new archive -->
+    <string name="new_archive">New archive</string>
+    <string name="archive_name">Archive</string>
+    <string name="counting">Counting the files</string>
+    <string name="contents">What goes in</string>
+    <string name="remove">Remove %s</string>
+    <string name="show_all">Show all %,d</string>
+    <string name="empty_contents">Nothing yet. Add files or a folder</string>
+    <string name="name">Name</string>
+    <string name="split_into">Split into parts</string>
+    <string name="one_piece">No, one file</string>
+    <string name="other_size">Another size</string>
+    <string name="each_part">Size of each part</string>
+    <string name="mb" translatable="false">MB</string>
+    <string name="gb" translatable="false">GB</string>
+    <string name="for_cd">Fits on a CD</string>
+    <string name="for_fat">Fits on USB sticks (FAT32) and DVDs</string>
+    <string name="for_two">Fits where 2 GB is the limit for one file</string>
+    <string name="compression">Compression</string>
+    <string name="level_none">None</string>
+    <string name="level_normal">Normal</string>
+    <string name="level_small">Smaller</string>
+    <string name="level_none_sub">Fastest. Right for videos, photos and zips</string>
+    <string name="level_normal_sub">Good for documents, programs and text</string>
+    <string name="level_small_sub">Takes much longer and more memory</string>
+    <string name="password_optional">Password (optional)</string>
+    <string name="password_repeat">Repeat the password</string>
+    <string name="password_differs">The two passwords are not the same</string>
+    <string name="password_warning">Without the password nobody can open the archive again, not even you</string>
+    <string name="password_short">Short passwords are easy to guess. 12 characters or more are safe</string>
+    <string name="hide_names">Hide the file names too</string>
+    <string name="check_after">Check the archive afterwards</string>
+    <string name="check_after_sub">Reads it back to be sure that it is good</string>
+    <string name="checksum_file">Add a checksum file</string>
+    <string name="checksum_file_sub">It shows later which part is damaged (.sha256)</string>
+    <string name="about_size">About %s</string>
+    <string name="most_size">At most %s</string>
+    <string name="about_parts">%1$s, about %2$s</string>
+    <string name="most_parts">At most %1$s, %2$s</string>
+    <string name="too_many_parts">That makes %s. Choose a bigger size</string>
+    <string name="type_size">Type the size of each part</string>
+    <string name="create_archive">Create the archive</string>
+    <string name="made_title">Archive created</string>
+    <string name="made_failed">No archive was created</string>
+    <string name="made_checked">Checked: every file can be read back</string>
+    <string name="made_locked">Protected with a password</string>
+    <plurals name="made_skipped"><item quantity="one">%1$,d file could not be read and is not in it: %2$s</item><item quantity="other">%1$,d files could not be read and are not in it: %2$s</item></plurals>
+    <string name="change_settings">Change settings</string>
+
+    <!-- about -->
+    <string name="version">Version %s</string>
+    <string name="privacy_title">Your files stay on the phone</string>
+    <string name="privacy">The app has no internet access and collects nothing. It only sees the files and folders you choose. Passwords are never saved.</string>
+    <string name="mit">Copyright © 2026 Atanu Biswas. Released under the MIT License.</string>
+    <string name="source_code">Source code</string>
+    <string name="report">Report a problem</string>
+    <string name="engine_title">7-Zip 26.06</string>
+    <string name="engine">This app runs the 7-Zip program by Igor Pavlov, built for Android from its original source code, which is available at www.7-zip.org.</string>
+    <string name="engine_license">7-Zip licence</string>
+    <string name="lgpl_license">GNU LGPL 2.1</string>
+</resources>
