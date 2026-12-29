@@ -77,9 +77,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,7 +196,11 @@ fun Field(value: String, label: String, modifier: Modifier = Modifier, problem: 
 fun PasswordField(value: String, label: String, shown: Boolean, onShown: (Boolean) -> Unit, modifier: Modifier = Modifier,
                   problem: String = "", note: String = "", last: Boolean = true, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
-    OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, isError = problem.isNotEmpty(),
+    var typed by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    // when a page goes back to a password, the cursor stands behind it and not in front of it
+    val field = if (typed.text == value) typed else TextFieldValue(value, TextRange(value.length))
+    OutlinedTextField(field, { typed = it; if (it.text != value) onChange(it.text) }, modifier.fillMaxWidth(),
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, isError = problem.isNotEmpty(),
         shape = MaterialTheme.shapes.medium,
         supportingText = if (problem.isEmpty() && note.isEmpty()) null else ({ Text(problem.ifEmpty { note }) }),
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
